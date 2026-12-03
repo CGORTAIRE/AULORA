@@ -304,7 +304,8 @@ class AuloraApp(tk.Tk):
         ttk.Separator(frame).pack(fill="x", pady=8)
         self.cmb_estudiante = self._combo(frame, "Estudiante")
         self.cmb_materia_e = self._combo(frame, "Materia")
-        ttk.Button(frame, text="Matricular estudiante", command=self._matricular).pack(anchor="w", pady=(0, 15))
+        ttk.Button(frame, text="Matricular estudiante", command=self._matricular).pack(anchor="w", pady=(0, 8))
+        ttk.Button(frame, text="Generar horario automáticamente", command=self._generar_horario_automatico).pack(anchor="w", pady=(0, 15))
         self.relaciones_info = ttk.Label(frame, text="", justify="left")
         self.relaciones_info.pack(anchor="w", pady=12)
 
@@ -380,6 +381,52 @@ class AuloraApp(tk.Tk):
             messagebox.showerror("Matrícula rechazada", "La materia ya está asignada o existe cruce de horarios."); return
         self._registrar_cambio("Matrícula", "Estudiante-Materia", f"{estudiante.nombre} → {materia.nombre}",
                                Estudiante, "asignar_materia", "Se matriculó al estudiante")
+
+    def _generar_horario_automatico(self):
+        estudiante = self._objeto_combo(
+            self.cmb_estudiante, self.estudiantes,
+            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        )
+        if estudiante is None:
+            messagebox.showwarning("Falta estudiante", "Selecciona un estudiante.")
+            return
+
+        # Se proponen las materias del mismo nivel que todavía no cursa.
+        materias = [
+            materia for materia in self.materias
+            if materia.nivel == estudiante.nivel
+            and materia not in estudiante.materias
+        ]
+        if not materias:
+            messagebox.showinfo(
+                "Sin materias", "No hay materias pendientes para el nivel del estudiante."
+            )
+            return
+
+        resultado = self.sistema.generar_horario_estudiante(
+            estudiante, materias, self.horarios, self.aulas
+        )
+        for materia, horario, aula in resultado["asignados"]:
+            self._registrar_cambio(
+                "Asignación automática", "Horario",
+                f"{materia.nombre} | {horario} | {aula.nombre}",
+                SistemaAulora, "generar_horario_estudiante",
+                "Horario generado automáticamente para el estudiante"
+            )
+
+        self._refrescar("Horarios")
+        self._refrescar_relaciones()
+
+        asignados = len(resultado["asignados"])
+        pendientes = len(resultado["pendientes"])
+        detalle = "\\n".join(
+            f"- {materia.nombre}: {motivo}"
+            for materia, motivo in resultado["pendientes"]
+        )
+        mensaje = f"Horarios asignados: {asignados}\\nMaterias pendientes: {pendientes}"
+        if detalle:
+            mensaje += f"\\n\\nPendientes:\\n{detalle}"
+        messagebox.showinfo("Generación automática", mensaje)
 
     def _crear_historial(self):
         frame = ttk.Frame(self.tabs, padding=12)
