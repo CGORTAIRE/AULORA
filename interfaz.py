@@ -287,7 +287,11 @@ class AuloraApp(tk.Tk):
     def _crear_relaciones(self):
         frame = ttk.Frame(self.tabs, padding=18)
         self.tabs.add(frame, text="Relaciones")
-        ttk.Label(frame, text="Asignaciones académicas", style="Title.TLabel").pack(anchor="w", pady=(0, 14))
+        ttk.Label(frame, text="Asignaciones académicas", style="Title.TLabel").pack(anchor="w", pady=(0, 8))
+        ttk.Button(
+            frame, text="Cargar datos de prueba de TI",
+            command=self._cargar_datos_demo
+        ).pack(anchor="w", pady=(0, 14))
         self.cmb_carrera = self._combo(frame, "Carrera")
         self.cmb_materia = self._combo(frame, "Materia")
         ttk.Button(frame, text="Vincular materia con carrera", command=self._vincular_materia).pack(anchor="w", pady=(0, 15))
@@ -306,10 +310,6 @@ class AuloraApp(tk.Tk):
         self.cmb_materia_e = self._combo(frame, "Materia")
         ttk.Button(frame, text="Matricular estudiante", command=self._matricular).pack(anchor="w", pady=(0, 8))
         ttk.Button(frame, text="Generar horario automáticamente", command=self._generar_horario_automatico).pack(anchor="w", pady=(0, 15))
-        ttk.Button(
-            frame, text="Cargar datos de prueba de TI",
-            command=self._cargar_datos_demo
-        ).pack(anchor="w", pady=(0, 12))
         self.relaciones_info = ttk.Label(frame, text="", justify="left")
         self.relaciones_info.pack(anchor="w", pady=12)
 
