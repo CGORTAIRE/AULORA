@@ -1,0 +1,51 @@
+"""Genera horarios para un estudiante usando las reglas de AULORA."""
+
+
+class ServicioGeneracionHorarios:
+    """Busca automáticamente una franja y un aula para cada materia."""
+
+    def __init__(self, sistema):
+        self.__sistema = sistema
+
+    def generar(self, estudiante, materias, horarios, aulas):
+        asignados = []
+        pendientes = []
+
+        for materia in materias:
+            if materia in estudiante.materias:
+                continue
+
+            profesor = materia.profesor
+            if profesor is None:
+                pendientes.append((materia, "No tiene profesor asignado"))
+                continue
+
+            encontrado = False
+            for horario in horarios:
+                if horario.estado != "Libre":
+                    continue
+
+                # El estudiante no puede tener otra clase a la misma hora.
+                if any(h.se_solapa_con(horario)
+                       for h in estudiante.consultar_horario()):
+                    continue
+
+                for aula in aulas:
+                    if not aula.esta_disponible(horario):
+                        continue
+
+                    if self.__sistema.asignar_horario(
+                        horario, materia, profesor, aula
+                    ):
+                        estudiante.asignar_materia(materia)
+                        asignados.append((materia, horario, aula))
+                        encontrado = True
+                        break
+
+                if encontrado:
+                    break
+
+            if not encontrado:
+                pendientes.append((materia, "No hay horario o aula disponible"))
+
+        return {"asignados": asignados, "pendientes": pendientes}
