@@ -1,4 +1,7 @@
 """Caso de uso para asignar clases sin acoplar reglas a la presentación."""
+from typing import Optional
+
+from .politicas import PoliticaAsignacion, PoliticaSinConflictos
 from .puertos import (
     AulaDisponible,
     HorarioAsignable,
@@ -8,7 +11,10 @@ from .puertos import (
 
 
 class ServicioAsignacionHorarios:
-    """Coordina la validación y asignación de un horario (SRP y DIP)."""
+    """Coordina asignaciones y delega las reglas a una estrategia."""
+
+    def __init__(self, politica: Optional[PoliticaAsignacion] = None):
+        self.__politica = politica if politica is not None else PoliticaSinConflictos()
 
     def asignar(
         self,
@@ -20,9 +26,7 @@ class ServicioAsignacionHorarios:
         if horario.estado == "Asignado":
             return False
 
-        if not profesor.consultar_disponibilidad(horario):
-            return False
-        if not aula.esta_disponible(horario):
+        if not self.__politica.es_valida(horario, profesor, aula):
             return False
 
         horario.asignar(materia, profesor, aula)
