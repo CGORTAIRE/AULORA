@@ -1,7 +1,19 @@
 import unittest
 
-from modelos import Aula, Horario, Materia, Profesor
-from servicios import ServicioAsignacionHorarios
+from modelos import Aula, Estudiante, Horario, Materia, Persona, Profesor
+from servicios import (
+    FabricaHorarios,
+    PoliticaAsignacion,
+    ServicioAsignacionHorarios,
+    SistemaAulora,
+)
+
+
+class PoliticaQueRechazaTodo(PoliticaAsignacion):
+    """Estrategia alternativa usada para comprobar la inyección."""
+
+    def es_valida(self, horario, profesor, aula):
+        return False
 
 
 class ServicioAsignacionHorariosTest(unittest.TestCase):
@@ -30,6 +42,34 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
         horario = Horario(1, "Lunes", "08:00", "10:00")
         self.assertTrue(self.servicio.asignar(horario, self.materia, self.profesor, self.aula))
         self.assertFalse(self.servicio.asignar(horario, self.materia, self.profesor, self.aula))
+
+    def test_inyeccion_de_estrategia_alternativa(self):
+        servicio = ServicioAsignacionHorarios(PoliticaQueRechazaTodo())
+        horario = Horario(2, "Martes", "08:00", "10:00")
+        self.assertFalse(servicio.asignar(horario, self.materia, self.profesor, self.aula))
+        self.assertEqual(horario.estado, "Libre")
+
+    def test_herencia_y_polimorfismo(self):
+        estudiante = Estudiante(2, "0002", "Luis", "Mora", 2)
+        personas: list[Persona] = [self.profesor, estudiante]
+        self.assertTrue(all(isinstance(persona, Persona) for persona in personas))
+        self.assertIsNone(self.profesor.registrar())
+        self.assertIsNone(estudiante.registrar())
+
+    def test_encapsulamiento_de_aula(self):
+        with self.assertRaises(AttributeError):
+            _ = self.aula.__capacidad
+        self.assertEqual(self.aula.capacidad, 30)
+
+    def test_fabrica_crea_horarios(self):
+        horario = FabricaHorarios().crear(3, "Miércoles", "10:00", "12:00")
+        self.assertIsInstance(horario, Horario)
+        self.assertEqual(horario.estado, "Libre")
+
+    def test_fachada_asigna_horario(self):
+        sistema = SistemaAulora()
+        horario = Horario(4, "Jueves", "10:00", "12:00")
+        self.assertTrue(sistema.asignar_horario(horario, self.materia, self.profesor, self.aula))
 
 
 if __name__ == "__main__":
