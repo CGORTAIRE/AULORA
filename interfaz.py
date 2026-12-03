@@ -202,7 +202,7 @@ class AuloraApp(tk.Tk):
         actuales = self._valores(nombre, objeto) if objeto else ()
         for i, campo in enumerate(campos):
             ttk.Label(contenedor, text=campo.replace("_", " ").title()).grid(row=i+1, column=0, sticky="w", padx=(0, 12), pady=5)
-            entrada = ttk.Entry(contenedor, width= thirty if False else 30)
+            entrada = ttk.Entry(contenedor, width=30)
             entrada.grid(row=i+1, column=1, pady=5)
             if objeto:
                 entrada.insert(0, str(actuales[i]))
@@ -279,8 +279,8 @@ class AuloraApp(tk.Tk):
             return
         self._coleccion(nombre).remove(objeto)
         clase = type(objeto)
-        self._registrar_cambio("Eliminación", nombre[:-1], objeto, clase, "__init__",
-                               "Eliminación del registro de la colección en interfaz.py")
+        self._registrar_cambio("Eliminación", nombre[:-1], objeto, AuloraApp, "_eliminar",
+                               "Eliminación del registro de la colección")
         self._refrescar(nombre)
         self._refrescar_relaciones()
 
@@ -361,7 +361,8 @@ class AuloraApp(tk.Tk):
         if not all((horario, materia, profesor, aula)):
             messagebox.showwarning("Faltan datos", "Selecciona horario, materia, profesor y aula."); return
         try:
-            if not self.sistema.asignar_horario(horario, materia, profesor, aula):
+            resultado = self.sistema.asignar_horario(horario, materia, profesor, aula)
+            if not resultado:
                 raise ValueError("Conflicto: el profesor o el aula no están disponibles.")
             self._registrar_cambio("Asignación", "Horario", str(horario), SistemaAulora, "asignar_horario",
                                    "La fachada validó y asignó materia, profesor y aula")
