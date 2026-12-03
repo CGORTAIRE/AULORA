@@ -419,7 +419,7 @@ class AuloraApp(tk.Tk):
 
         asignados = len(resultado["asignados"])
         pendientes = len(resultado["pendientes"])
-        detalle = "\\n".join(
+        detalle = "\n".join(
             f"- {materia.nombre}: {motivo}"
             for materia, motivo in resultado["pendientes"]
         )
