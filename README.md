@@ -181,6 +181,11 @@ Durante la demostración, ejecutar `main.py` y explicar:
 4. Los patrones Factory, Facade y Strategy.
 5. El caso en que el sistema rechaza dos clases del mismo profesor que se cruzan.
 
+## Informe y sustentación
+
+- [Informe del proyecto](docs/informe_proyecto.md): carátula, objetivo, desarrollo, código comentado, dificultades y conclusiones.
+- [Guion de exposición](docs/guion_exposicion.md): explicación del sistema y preguntas de práctica.
+
 ## Flujo Git
 
 - Trabajar en ramas y abrir Pull Requests; no subir directamente a `main`.
