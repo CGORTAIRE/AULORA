@@ -5,6 +5,7 @@ from servicios import (
     FabricaHorarios,
     PoliticaAsignacion,
     ServicioAsignacionHorarios,
+    ServicioGeneracionHorarios,
     SistemaAulora,
 )
 
@@ -61,7 +62,6 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
             _ = self.aula.__capacidad
         self.assertEqual(self.aula.capacidad, 30)
 
-
     def test_actualizar_acepta_uno_o_varios_atributos(self):
         estudiante = Estudiante(3, "0003", "Luis", "Mora", 2)
         estudiante.actualizar(nombre="Luis Alberto")
@@ -79,6 +79,25 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
         sistema = SistemaAulora()
         horario = Horario(4, "Jueves", "10:00", "12:00")
         self.assertTrue(sistema.asignar_horario(horario, self.materia, self.profesor, self.aula))
+
+    def test_generacion_automatica_asigna_horario_al_estudiante(self):
+        sistema = SistemaAulora()
+        estudiante = Estudiante(5, "0005", "Luis", "Mora", 3)
+        materia = Materia(5, "POO", "Programación", 4, 3)
+        materia.asignar_profesor(self.profesor)
+        horarios = [
+            Horario(5, "Lunes", "08:00", "10:00"),
+            Horario(6, "Martes", "08:00", "10:00"),
+        ]
+
+        resultado = sistema.generar_horario_estudiante(
+            estudiante, [materia], horarios, [self.aula]
+        )
+
+        self.assertEqual(len(resultado["asignados"]), 1)
+        self.assertEqual(len(resultado["pendientes"]), 0)
+        self.assertIn(materia, estudiante.materias)
+        self.assertEqual(horarios[0].estado, "Asignado")
 
 
 if __name__ == "__main__":
