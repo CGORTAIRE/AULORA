@@ -63,7 +63,7 @@ classDiagram
       -cedula
       -nombre
       -apellido
-      +registrar()* 
+      +registrar() 
     }
     class Estudiante {
       -nivel
@@ -113,7 +113,7 @@ classDiagram
     }
     class PoliticaAsignacion {
       <<abstract>>
-      +es_valida()* 
+      +es_valida() 
     }
     class PoliticaSinConflictos {
       +es_valida()
