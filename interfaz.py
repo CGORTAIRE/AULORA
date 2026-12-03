@@ -423,9 +423,9 @@ class AuloraApp(tk.Tk):
             f"- {materia.nombre}: {motivo}"
             for materia, motivo in resultado["pendientes"]
         )
-        mensaje = f"Horarios asignados: {asignados}\\nMaterias pendientes: {pendientes}"
+        mensaje = f"Horarios asignados: {asignados}\nMaterias pendientes: {pendientes}"
         if detalle:
-            mensaje += f"\\n\\nPendientes:\\n{detalle}"
+            mensaje += f"\n\nPendientes:\n{detalle}"
         messagebox.showinfo("Generación automática", mensaje)
 
     def _crear_historial(self):
