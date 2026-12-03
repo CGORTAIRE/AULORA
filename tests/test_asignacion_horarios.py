@@ -61,6 +61,15 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
             _ = self.aula.__capacidad
         self.assertEqual(self.aula.capacidad, 30)
 
+
+    def test_actualizar_acepta_uno_o_varios_atributos(self):
+        estudiante = Estudiante(3, "0003", "Luis", "Mora", 2)
+        estudiante.actualizar(nombre="Luis Alberto")
+        self.assertEqual(estudiante.nombre, "Luis Alberto")
+        estudiante.actualizar(apellido="Vera", nivel=4)
+        self.assertEqual(estudiante.apellido, "Vera")
+        self.assertEqual(estudiante.nivel, 4)
+
     def test_fabrica_crea_horarios(self):
         horario = FabricaHorarios().crear(3, "Miércoles", "10:00", "12:00")
         self.assertIsInstance(horario, Horario)
