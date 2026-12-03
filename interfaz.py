@@ -306,8 +306,86 @@ class AuloraApp(tk.Tk):
         self.cmb_materia_e = self._combo(frame, "Materia")
         ttk.Button(frame, text="Matricular estudiante", command=self._matricular).pack(anchor="w", pady=(0, 8))
         ttk.Button(frame, text="Generar horario automáticamente", command=self._generar_horario_automatico).pack(anchor="w", pady=(0, 15))
+        ttk.Button(
+            frame, text="Cargar datos de prueba de TI",
+            command=self._cargar_datos_demo
+        ).pack(anchor="w", pady=(0, 12))
         self.relaciones_info = ttk.Label(frame, text="", justify="left")
         self.relaciones_info.pack(anchor="w", pady=12)
+
+    def _cargar_datos_demo(self):
+        """Carga un conjunto ficticio para probar el primer semestre de TI."""
+        if not messagebox.askyesno(
+            "Cargar demostración",
+            "Se reemplazarán los datos actuales por materias de primer semestre, "
+            "3 estudiantes, 3 profesores, un aula y horarios de prueba. ¿Continuar?"
+        ):
+            return
+
+        self.carreras = [
+            Carrera(1, "TI-ULEAM", "Tecnologías de la Información",
+                    "Ciencias de la Vida y Tecnologías")
+        ]
+
+        materias_demo = [
+            Materia(1, "TDI-110", "Tecnologías de la Información", 2.50, 1),
+            Materia(2, "TDI-104-R", "Algoritmos y Programación", 3.33, 1),
+            Materia(3, "PDU-2212", "Física General", 2.00, 1),
+            Materia(4, "PDU-1201", "Álgebra Lineal", 3.00, 1),
+            Materia(5, "9901V01-R22", "Cátedra Alfaro", 2.00, 1),
+            Materia(6, "PDU-5202", "Metodología de la Investigación", 2.50, 1),
+        ]
+        self.materias = materias_demo
+        for materia in self.materias:
+            self.carreras[0].agregar_materia(materia)
+
+        self.profesores = [
+            Profesor(1, "1300000001", "Andrea", "Mendoza"),
+            Profesor(2, "1300000002", "Carlos", "Zambrano"),
+            Profesor(3, "1300000003", "María", "Cedeño"),
+        ]
+        for materia, profesor in zip(
+            self.materias,
+            [self.profesores[0], self.profesores[0],
+             self.profesores[1], self.profesores[1],
+             self.profesores[2], self.profesores[2]]
+        ):
+            materia.asignar_profesor(profesor)
+
+        self.estudiantes = [
+            Estudiante(1, "0990000001", "Sofía", "Vera", 1),
+            Estudiante(2, "0990000002", "Mateo", "Ponce", 1),
+            Estudiante(3, "0990000003", "Valentina", "Loor", 1),
+        ]
+        self.aulas = [Aula(1, "LAB-01", "Laboratorio de TI", 30, "Laboratorio")]
+
+        # 18 franjas distintas: seis materias para cada uno de los tres estudiantes.
+        dias = ["Lunes", "Martes", "Miércoles"]
+        franjas = [
+            ("07:00", "08:00"), ("08:00", "09:00"),
+            ("09:00", "10:00"), ("10:00", "11:00"),
+            ("11:00", "12:00"), ("12:00", "13:00"),
+        ]
+        self.horarios = [
+            self.fabrica.crear(
+                indice + 1, dias[indice // 6], *franjas[indice % 6]
+            )
+            for indice in range(18)
+        ]
+        self.historial = []
+        self._guardar()
+        self._refrescar_todo()
+        self._registrar_cambio(
+            "Carga de demostración", "Datos de TI",
+            "6 materias, 3 estudiantes, 3 profesores y 18 horarios",
+            AuloraApp, "_cargar_datos_demo",
+            "Datos ficticios de primer semestre cargados para pruebas"
+        )
+        messagebox.showinfo(
+            "Datos cargados",
+            "Se cargaron las 6 materias de primer semestre, 3 estudiantes, "
+            "3 profesores, un aula y 18 horarios libres."
+        )
 
     def _combo(self, parent, etiqueta):
         fila = ttk.Frame(parent)
