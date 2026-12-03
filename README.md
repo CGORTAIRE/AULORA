@@ -161,6 +161,18 @@ AULORA/
     └── test_asignacion_horarios.py
 ```
 
+## Interfaz gráfica
+
+AULORA incluye una interfaz de administración con formularios para registrar, editar y eliminar carreras, materias, profesores, aulas, estudiantes y horarios. También permite vincular materias, asignar profesores, asignar horarios con validación de conflictos y matricular estudiantes.
+
+Ejecutar desde la raíz:
+
+```bash
+python interfaz.py
+```
+
+La pestaña **Registro de cambios** muestra el archivo y el rango de líneas del método que ejecutó cada operación. Los cambios de la interfaz modifican los datos guardados en `data/aulora.pkl`; no reescriben automáticamente el código fuente. Consulta [la guía de la interfaz](docs/guia_interfaz.md).
+
 ## Ejecución y pruebas
 
 Requiere Python 3.10 o superior.
