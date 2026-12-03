@@ -25,9 +25,14 @@ class ServicioGeneracionHorarios:
                 if horario.estado != "Libre":
                     continue
 
-                # El estudiante no puede tener otra clase a la misma hora.
-                if any(h.se_solapa_con(horario)
-                       for h in estudiante.consultar_horario()):
+                # Evita cruces con las materias que ya cursa el estudiante.
+                horarios_del_estudiante = estudiante.consultar_horario()
+                horarios_de_materia = materia.horarios + [horario]
+                if any(
+                    nuevo.se_solapa_con(actual)
+                    for nuevo in horarios_de_materia
+                    for actual in horarios_del_estudiante
+                ):
                     continue
 
                 for aula in aulas:
