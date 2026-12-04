@@ -1,5 +1,5 @@
 from .persona import Persona
-from modelos.horario import DIAS, FORMATO_HORA
+from .horario import DIAS, FORMATO_HORA
 
 
 class Profesor(Persona):
