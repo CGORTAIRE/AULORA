@@ -148,13 +148,22 @@ class ServicioGeneracionHorarios:
             # Evita cruces con las materias que ya cursa el estudiante.
             if any(horario.se_solapa_con(actual) for actual in agenda):
                 continue
-            for aula in aulas:
-                # El aula debe estar libre y admitir al nuevo estudiante.
-                if (aula.esta_disponible(horario)
-                        and aula.tiene_capacidad_para(
-                            max(len(materia.estudiantes) + 1, capacidad_requerida)
-                        )
-                        and self.__sistema.asignar_horario(
-                            horario, materia, materia.profesor, aula)):
+            # Selecciona automáticamente el aula más pequeña que cumpla
+            # capacidad y tipo; así reserva las aulas grandes para grupos mayores.
+            cantidad = max(len(materia.estudiantes) + 1, capacidad_requerida)
+            aulas_compatibles = sorted(
+                (
+                    aula for aula in aulas
+                    if aula.tiene_capacidad_para(cantidad)
+                    and (not materia.tipo_aula or
+                         materia.tipo_aula.lower() == aula.tipo.lower())
+                    and aula.esta_disponible(horario)
+                ),
+                key=lambda aula: (aula.capacidad, aula.codigo)
+            )
+            for aula in aulas_compatibles:
+                if self.__sistema.asignar_horario(
+                    horario, materia, materia.profesor, aula
+                ):
                     return horario
         return None
