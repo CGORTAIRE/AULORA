@@ -32,3 +32,7 @@ class SistemaAulora:
         return self.__generador.generar_nivel(
             carrera, nivel, estudiantes, materias, horarios, aulas
         )
+
+    def generar_horario_grupo(self, grupo, horarios, aulas):
+        """Facade para generar el horario de un paralelo completo."""
+        return self.__generador.generar_grupo(grupo, horarios, aulas)
