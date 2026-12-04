@@ -1036,8 +1036,8 @@ class AuloraApp(tk.Tk):
         messagebox.showinfo(
             "Malla de demostración cargada",
             "Se cargaron los 8 semestres y 45 asignaturas de la malla TI 2024.\\n"
-            "También se crearon 24 estudiantes (3 por semestre), 15 docentes "
-            "ficticios, 6 aulas y 40 franjas semanales.\\n\\n"
+            "También se crearon 24 paralelos, 720 estudiantes, 30 docentes "
+            "ficticios, 18 aulas y franjas para tres jornadas.\\n\\n"
             "Las asignaciones de docentes y los recursos son datos de prueba, "
             "no información oficial de la ULEAM."
         )
