@@ -39,6 +39,14 @@ METODOS = {
 }
 
 
+# Horas que abarca cada jornada.
+JORNADAS = {
+    "Matutina": ("07:00", "12:00"),
+    "Vespertina": ("13:00", "18:00"),
+    "Nocturna": ("18:00", "22:00"),
+}
+
+
 class AuloraApp(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -78,6 +86,7 @@ class AuloraApp(tk.Tk):
                 for nombre in ("carreras", "materias", "profesores", "aulas",
                                "estudiantes", "horarios", "historial", "grupos"):
                     setattr(self, nombre, datos.get(nombre, []))
+                self._sincronizar_horarios()
             except Exception:
                 messagebox.showwarning("Datos", "No se pudieron cargar los datos guardados. Se iniciará vacío.")
 
@@ -88,6 +97,32 @@ class AuloraApp(tk.Tk):
             "estudiantes", "horarios", "historial", "grupos")}
         with DATA.open("wb") as archivo:
             pickle.dump(datos, archivo)
+
+    def _sincronizar_horarios(self):
+        """Incluye en la pestaña Horarios las clases creadas para los paralelos."""
+        for grupo in self.grupos:
+            for horario in grupo.horarios:
+                if horario not in self.horarios:
+                    self.horarios.append(horario)
+
+    def _franjas_base(self):
+        """Una sola franja por cada combinación de día y horas."""
+        unicas = {}
+        for h in self.horarios:
+            unicas.setdefault((h.dia_semana, h.hora_inicio, h.hora_fin), h)
+        return list(unicas.values())
+
+    def _franjas_de_jornada(self, jornada):
+        """Crea franjas libres, con identificador nuevo, dentro de una jornada."""
+        inicio, fin = JORNADAS[jornada]
+        siguiente = max((h.id_horario for h in self.horarios), default=0)
+        franjas = []
+        for base in self._franjas_base():
+            if inicio <= base.hora_inicio and base.hora_fin <= fin:
+                siguiente += 1
+                franjas.append(self.fabrica.crear(
+                    siguiente, base.dia_semana, base.hora_inicio, base.hora_fin))
+        return franjas
 
     def _construir(self):
         """Construye la navegación lateral y las vistas principales."""
@@ -330,11 +365,16 @@ class AuloraApp(tk.Tk):
         tabla_frame = tk.Frame(frame, bg="white", padx=10, pady=10)
         tabla_frame.pack(fill="both", expand=True, padx=22, pady=(0, 20))
         columnas = CAMPOS[nombre]
+        if nombre == "Horarios":
+            columnas += ("estado", "materia", "profesor", "aula")
         tabla = ttk.Treeview(tabla_frame, columns=columnas,
                              show="headings", height=15)
         for campo in columnas:
             tabla.heading(campo, text=campo.replace("_", " ").title())
-            tabla.column(campo, width=145, anchor="center")
+            tabla.column(campo, width=88 if nombre == "Horarios" else 145, anchor="center")
+        if nombre == "Horarios":
+            tabla.column("materia", width=230)
+            tabla.column("profesor", width=140)
         scroll = ttk.Scrollbar(tabla_frame, orient="vertical", command=tabla.yview)
         tabla.configure(yscrollcommand=scroll.set)
         tabla.pack(side="left", fill="both", expand=True)
@@ -346,8 +386,12 @@ class AuloraApp(tk.Tk):
 
     def _valores(self, nombre, objeto):
         if nombre == "Horarios":
+            asignado = objeto.materia is not None
             return (objeto.id_horario, objeto.dia_semana, objeto.hora_inicio,
-                    objeto.hora_fin)
+                    objeto.hora_fin, objeto.estado,
+                    objeto.materia.nombre if asignado else "-",
+                    f"{objeto.profesor.nombre} {objeto.profesor.apellido}" if asignado else "-",
+                    objeto.aula.codigo if asignado else "-")
         if nombre == "Carreras":
             return (objeto.id_carrera, objeto.codigo, objeto.nombre, objeto.facultad)
         if nombre == "Materias":
@@ -362,7 +406,11 @@ class AuloraApp(tk.Tk):
     def _refrescar(self, nombre):
         tabla = self.vistas[nombre]["tabla"]
         tabla.delete(*tabla.get_children())
-        for obj in self._coleccion(nombre):
+        objetos = self._coleccion(nombre)
+        if nombre == "Horarios":
+            # Primero las clases asignadas, luego las franjas libres.
+            objetos = sorted(objetos, key=lambda h: h.estado != "Asignado")
+        for obj in objetos:
             tabla.insert("", "end", values=self._valores(nombre, obj))
 
     def _refrescar_todo(self):
@@ -779,6 +827,7 @@ class AuloraApp(tk.Tk):
                    command=self._asignar_horario).pack(anchor="w", pady=(5, 8))
 
         ttk.Separator(manual).pack(fill="x", pady=5)
+        self.cmb_estudiante = self._combo(manual, "Estudiante")
         self.cmb_materia_e = self._combo(manual, "Materia para matrícula")
         ttk.Button(manual, text="Matricular estudiante seleccionado",
                    command=self._matricular).pack(anchor="w", pady=(5, 0))
@@ -1092,7 +1141,7 @@ class AuloraApp(tk.Tk):
                 for i in self.lista_franjas_disponibilidad.curselection()
             }
             self.lista_franjas_disponibilidad.delete(0, "end")
-            for franja in self.horarios:
+            for franja in self._franjas_base():
                 etiqueta = self._franja(franja)
                 self.lista_franjas_disponibilidad.insert("end", etiqueta)
                 if etiqueta in seleccionadas:
@@ -1242,7 +1291,8 @@ class AuloraApp(tk.Tk):
             )
             return
 
-        franjas = [self.horarios[i] for i in indices]
+        base = self._franjas_base()
+        franjas = [base[i] for i in indices]
         nuevas = [
             franja for franja in franjas
             if (franja.dia_semana, franja.hora_inicio, franja.hora_fin)
@@ -1512,13 +1562,23 @@ class AuloraApp(tk.Tk):
         if not estudiante or not materia:
             messagebox.showwarning("Faltan datos", "Selecciona estudiante y materia."); return
         # La matrícula asigna la franja y el aula sin pasos adicionales.
-        resultado = self.sistema.matricular(estudiante, materia, self.horarios, self.aulas)
+        # Si pertenece a un paralelo, usa la materia y la jornada de su grupo.
+        horarios = self.horarios
+        grupo = next((g for g in self.grupos if estudiante in g.estudiantes), None)
+        if grupo is not None:
+            materia = next((m for m in grupo.materias if m.codigo == materia.codigo), materia)
+            horarios = [h for h in grupo.horarios] + self._franjas_de_jornada(grupo.jornada)
+        resultado = self.sistema.matricular(estudiante, materia, horarios, self.aulas)
         if resultado["pendientes"]:
             messagebox.showerror("Matrícula rechazada", resultado["pendientes"][0][1]); return
         franjas = ", ".join(f"{h.dia_semana} {h.hora_inicio}" for _, h, _ in resultado["asignados"])
         self._registrar_cambio("Matrícula", "Estudiante-Materia",
                                f"{estudiante.nombre} → {materia.nombre} | {franjas}",
                                SistemaAulora, "matricular", "Matrícula con horario asignado automáticamente")
+        for _, horario, _ in resultado["asignados"]:
+            if horario not in self.horarios:
+                self.horarios.append(horario)
+        self._guardar()
         self._refrescar("Horarios")
         self._refrescar_relaciones()
         self._ver_horario()
@@ -1558,7 +1618,7 @@ class AuloraApp(tk.Tk):
                 h.dia_semana, h.hora_inicio + "-" + h.hora_fin, h.materia.nombre,
                 h.profesor.nombre + " " + h.profesor.apellido, h.aula.codigo))
 
-        editor = ttk.LabelFrame(ventana, text="Modificar clase seleccionada", padding=12)
+        editor = ttk.LabelFrame(ventana, text="Modificar clase (el cambio de docente se aplica a toda la materia)", padding=12)
         editor.pack(fill="x", padx=14, pady=(0, 12))
         fila = ttk.Frame(editor)
         fila.pack(fill="x")
@@ -1623,12 +1683,12 @@ class AuloraApp(tk.Tk):
                     SistemaAulora, "editar_horario",
                     "Cambio validado de día, hora, docente o aula")
                 self._guardar()
-                ids = tabla.selection()
-                if ids:
-                    tabla.item(ids[0], values=(
-                        actual.dia_semana, actual.hora_inicio + "-" + actual.hora_fin,
-                        actual.materia.nombre, actual.profesor.nombre + " " + actual.profesor.apellido,
-                        actual.aula.codigo))
+                for iid, h in por_id.items():
+                    tabla.item(iid, values=(
+                        h.dia_semana, h.hora_inicio + "-" + h.hora_fin, h.materia.nombre,
+                        h.profesor.nombre + " " + h.profesor.apellido, h.aula.codigo))
+                self._refrescar("Horarios")
+                self._refrescar_relaciones()
                 self._refrescar_historial()
                 messagebox.showinfo("Guardado", "La asignación se actualizó correctamente.", parent=ventana)
             except (ValueError, RuntimeError) as error:
@@ -1647,20 +1707,7 @@ class AuloraApp(tk.Tk):
             messagebox.showwarning("Falta grupo", "Selecciona semestre y paralelo.")
             return
 
-        ventanas = {
-            "Matutina": ("07:00", "12:00"),
-            "Vespertina": ("13:00", "18:00"),
-            "Nocturna": ("18:00", "22:00"),
-        }
-        inicio_jornada, fin_jornada = ventanas[grupo.jornada]
-        franjas = []
-        for base in self.horarios:
-            if inicio_jornada <= base.hora_inicio and base.hora_fin <= fin_jornada:
-                franjas.append(self.fabrica.crear(
-                    100000 + grupo.nivel * 10000 + ord(grupo.paralelo) * 100
-                    + len(franjas) + 1,
-                    base.dia_semana, base.hora_inicio, base.hora_fin
-                ))
+        franjas = self._franjas_de_jornada(grupo.jornada)
 
         resultado = self.sistema.generar_horario_grupo(grupo, franjas, self.aulas)
         for materia, horario, aula in resultado["asignados"]:
@@ -1670,7 +1717,16 @@ class AuloraApp(tk.Tk):
                 SistemaAulora, "generar_horario_grupo",
                 f"Horario grupal para {len(grupo.estudiantes)} estudiantes"
             )
+        self._sincronizar_horarios()
+        self._guardar()
+        self._refrescar("Horarios")
+        self._refrescar_relaciones()
         self._refrescar_inicio()
+        if not resultado["asignados"] and not resultado["pendientes"]:
+            messagebox.showinfo(
+                "Horario completo",
+                f"{grupo.nombre} ya tiene su horario: {len(grupo.horarios)} clases.")
+            return
         detalle = "\n".join(
             f"- {materia.nombre if materia else 'Grupo'}: {motivo}"
             for materia, motivo in resultado["pendientes"]

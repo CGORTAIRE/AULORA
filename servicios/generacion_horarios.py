@@ -114,13 +114,11 @@ class ServicioGeneracionHorarios:
 
     def generar_grupo(self, grupo, horarios, aulas):
         """Genera un horario para un paralelo con materias independientes."""
-        resultado = self.generar_nivel(
+        return self.generar_nivel(
             grupo.carrera, grupo.nivel, grupo.estudiantes,
             grupo.materias, horarios, aulas,
             materias_grupo=grupo.materias
         )
-        grupo.registrar_horarios(franja for _, franja, _ in resultado["asignados"])
-        return resultado
 
     def __completar_horas(self, estudiante, materia, horarios, aulas, capacidad_requerida):
         """Programa las horas semanales que faltan; devuelve el motivo si no puede.

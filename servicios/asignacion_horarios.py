@@ -45,39 +45,57 @@ class ServicioAsignacionHorarios:
         if not self.__politica.es_valida(horario, profesor, aula):
             return False
 
-        horario.asignar(materia, profesor, aula)
-        profesor.agregar_horario(horario)
-        aula.ocupar(horario)
-        materia.agregar_horario(horario)
+        self.__registrar(horario, materia, profesor, aula)
         return True
 
     def editar(self, horario, dia_semana, hora_inicio, hora_fin, profesor, aula) -> bool:
-        """Reasigna una clase conservando la integridad de agendas y validaciones."""
+        """Edita una clase; si falla una regla, restaura todo como estaba.
+
+        Una materia tiene un solo docente responsable, por eso un cambio de
+        docente se aplica a todas las clases semanales de esa materia.
+        """
         if horario.estado != "Asignado":
             return False
         materia = horario.materia
-        profesor_anterior = horario.profesor
-        aula_anterior = horario.aula
-        dia_anterior = horario.dia_semana
-        inicio_anterior = horario.hora_inicio
-        fin_anterior = horario.hora_fin
+        profesor_anterior = materia.profesor
+        franja_anterior = (horario.dia_semana, horario.hora_inicio, horario.hora_fin)
+        # Con el mismo docente solo se toca la clase elegida.
+        afectadas = materia.horarios if profesor is not profesor_anterior else [horario]
+        originales = [(h, h.profesor, h.aula) for h in afectadas]
 
-        # Libera primero los recursos para permitir conservar el mismo docente/aula.
-        self.liberar(horario)
+        # 1. Se liberan las clases para volver a validarlas desde cero.
+        for clase, _, _ in originales:
+            self.liberar(clase)
+
+        # 2. Se aplica el cambio y se valida cada clase con las mismas reglas.
         try:
             horario.actualizar(dia_semana, hora_inicio, hora_fin)
             materia.asignar_profesor(profesor)
-            if self.asignar(horario, materia, profesor, aula):
+            if all(
+                self.asignar(clase, materia, profesor,
+                             aula if clase is horario else aula_original)
+                for clase, _, aula_original in originales
+            ):
                 return True
         except ValueError:
             pass
 
-        # Si la nueva combinación no es válida, restaura también el docente original.
+        # 3. Algo falló: se deshace y se recupera el estado original.
+        for clase, _, _ in originales:
+            self.liberar(clase)
+        horario.actualizar(*franja_anterior)
         materia.asignar_profesor(profesor_anterior)
-        horario.actualizar(dia_anterior, inicio_anterior, fin_anterior)
-        if not self.asignar(horario, materia, profesor_anterior, aula_anterior):
-            raise RuntimeError("No se pudo restaurar la asignación original")
+        for clase, docente, aula_original in originales:
+            self.__registrar(clase, materia, docente, aula_original)
         return False
+
+    @staticmethod
+    def __registrar(horario, materia, profesor, aula):
+        """Vincula la clase con la materia, el docente y el aula."""
+        horario.asignar(materia, profesor, aula)
+        profesor.agregar_horario(horario)
+        aula.ocupar(horario)
+        materia.agregar_horario(horario)
 
     def liberar(self, horario: HorarioAsignable) -> bool:
         """Deshace una asignación en la franja, el docente, el aula y la materia."""

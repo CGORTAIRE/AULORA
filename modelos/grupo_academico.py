@@ -15,7 +15,6 @@ class GrupoAcademico:
         self.__jornada = self.JORNADAS[paralelo]
         self.__estudiantes = list(estudiantes or [])
         self.__materias = list(materias or [])
-        self.__horarios = []
 
     @property
     def carrera(self):
@@ -43,7 +42,8 @@ class GrupoAcademico:
 
     @property
     def horarios(self):
-        return list(self.__horarios)
+        """Clases vigentes del paralelo, tomadas de sus materias."""
+        return [horario for materia in self.__materias for horario in materia.horarios]
 
     @property
     def nombre(self):
@@ -64,9 +64,6 @@ class GrupoAcademico:
             raise ValueError("La materia no pertenece a este semestre")
         if materia not in self.__materias:
             self.__materias.append(materia)
-
-    def registrar_horarios(self, horarios):
-        self.__horarios = list(horarios)
 
     def __str__(self):
         return self.nombre
