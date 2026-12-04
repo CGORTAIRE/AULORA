@@ -16,7 +16,8 @@ class Profesor(Persona):
 
     @property
     def especialidad(self):
-        return self.__especialidad
+        # Compatibilidad con profesores guardados en archivos pickle antiguos.
+        return getattr(self, "_Profesor__especialidad", "General")
 
     @especialidad.setter
     def especialidad(self, valor):
