@@ -14,6 +14,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 from modelos import Aula, Carrera, Estudiante, Horario, Materia, Profesor
+from modelos.horario import DIAS
 from servicios import FabricaHorarios, SistemaAulora
 
 BASE = Path(__file__).resolve().parent
@@ -373,8 +374,8 @@ class AuloraApp(tk.Tk):
         ttk.Separator(der).pack(fill="x", pady=8)
         self.cmb_estudiante = self._combo(der, "Estudiante")
         self.cmb_materia_e = self._combo(der, "Materia")
-        ttk.Button(der, text="Matricular estudiante", command=self._matricular).pack(anchor="w", pady=(0, 8))
-        ttk.Button(der, text="Generar horario automáticamente", command=self._generar_horario_automatico).pack(anchor="w", pady=(0, 8))
+        ttk.Button(der, text="Matricular (asigna horario)", command=self._matricular).pack(anchor="w", pady=(0, 8))
+        ttk.Button(der, text="Matricular todo el nivel automáticamente", command=self._generar_horario_automatico).pack(anchor="w", pady=(0, 8))
         ttk.Button(der, text="Consultar horario del estudiante", command=self._ver_horario).pack(anchor="w")
         self.relaciones_info = ttk.Label(frame, text="", justify="left")
         self.relaciones_info.pack(anchor="w", pady=12)
@@ -427,8 +428,8 @@ class AuloraApp(tk.Tk):
             estudiante.asignar_carrera(self.carreras[0])
         self.aulas = [Aula(1, "LAB-01", "Laboratorio de TI", 30, "Laboratorio")]
 
-        # 18 franjas distintas: seis materias para cada uno de los tres estudiantes.
-        dias = ["Lunes", "Martes", "Miércoles"]
+        # 30 franjas de una hora: de lunes a viernes, de 07:00 a 13:00.
+        dias = list(DIAS[:5])
         franjas = [
             ("07:00", "08:00"), ("08:00", "09:00"),
             ("09:00", "10:00"), ("10:00", "11:00"),
@@ -438,21 +439,21 @@ class AuloraApp(tk.Tk):
             self.fabrica.crear(
                 indice + 1, dias[indice // 6], *franjas[indice % 6]
             )
-            for indice in range(18)
+            for indice in range(30)
         ]
         self.historial = []
         self._guardar()
         self._refrescar_todo()
         self._registrar_cambio(
             "Carga de demostración", "Datos de TI",
-            "6 materias, 3 estudiantes, 3 profesores y 18 horarios",
+            "6 materias, 3 estudiantes, 3 profesores y 30 horarios",
             AuloraApp, "_cargar_datos_demo",
             "Datos ficticios de primer semestre cargados para pruebas"
         )
         messagebox.showinfo(
             "Datos cargados",
             "Se cargaron las 6 materias de primer semestre, 3 estudiantes, "
-            "3 profesores, un aula y 18 horarios libres."
+            "3 profesores, un aula y 30 horarios libres."
         )
 
     def _combo(self, parent, etiqueta):
@@ -523,27 +524,49 @@ class AuloraApp(tk.Tk):
             f"{d} {i}-{f}" for d, i, f in profesor.disponibilidad))
 
     def _ver_horario(self):
-        """Muestra materia, profesor, aula, día y hora del estudiante."""
+        """Muestra el horario semanal del estudiante en cuadrícula y en detalle."""
         estudiante = self._objeto_combo(self.cmb_estudiante, self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         if estudiante is None:
             messagebox.showwarning("Falta estudiante", "Selecciona un estudiante."); return
         ventana = tk.Toplevel(self)
         ventana.title(f"Horario de {estudiante.nombre} {estudiante.apellido}")
-        columnas = ("Día", "Hora", "Materia", "Profesor", "Aula")
-        tabla = ttk.Treeview(ventana, columns=columnas, show="headings", height=12)
-        for columna, ancho in zip(columnas, (100, 110, 270, 180, 150)):
-            tabla.heading(columna, text=columna)
-            tabla.column(columna, width=ancho)
-        dias = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado")
-        for h in sorted(estudiante.consultar_horario(),
-                        key=lambda h: (dias.index(h.dia_semana), h.hora_inicio)):
-            tabla.insert("", "end", values=(
+        clases = sorted(estudiante.consultar_horario(),
+                        key=lambda h: (DIAS.index(h.dia_semana), h.hora_inicio))
+
+        # Cuadrícula: una fila por franja horaria y una columna por día.
+        dias = list(DIAS[:5])
+        if any(h.dia_semana == DIAS[5] for h in clases):
+            dias.append(DIAS[5])
+        columnas = ["Hora"] + dias
+        cuadricula = self._tabla(ventana, columnas, [100] + [150] * len(dias), 8)
+        for inicio, fin in sorted({(h.hora_inicio, h.hora_fin) for h in clases}):
+            fila = [f"{inicio}-{fin}"]
+            for dia in dias:
+                fila.append(next(
+                    (f"{h.materia.codigo} · {h.aula.codigo}" for h in clases
+                     if (h.dia_semana, h.hora_inicio, h.hora_fin) == (dia, inicio, fin)),
+                    ""))
+            cuadricula.insert("", "end", values=fila)
+
+        # Detalle: materia, profesor, aula, día y hora.
+        detalle = self._tabla(ventana, ("Día", "Hora", "Materia", "Profesor", "Aula"),
+                              (100, 110, 270, 180, 150), 12)
+        for h in clases:
+            detalle.insert("", "end", values=(
                 h.dia_semana, f"{h.hora_inicio}-{h.hora_fin}", h.materia.nombre,
                 f"{h.profesor.nombre} {h.profesor.apellido}", h.aula.nombre))
         for materia in estudiante.materias:
             if not materia.horarios:
-                tabla.insert("", "end", values=("Pendiente", "-", materia.nombre, "-", "-"))
-        tabla.pack(fill="both", expand=True, padx=12, pady=12)
+                detalle.insert("", "end", values=("Pendiente", "-", materia.nombre, "-", "-"))
+
+    @staticmethod
+    def _tabla(parent, columnas, anchos, filas):
+        tabla = ttk.Treeview(parent, columns=tuple(columnas), show="headings", height=filas)
+        for columna, ancho in zip(columnas, anchos):
+            tabla.heading(columna, text=columna)
+            tabla.column(columna, width=ancho, anchor="center")
+        tabla.pack(fill="both", expand=True, padx=12, pady=(12, 0))
+        return tabla
 
     def _asignar_profesor(self):
         materia = self._objeto_combo(self.cmb_materia_prof, self.materias, lambda o: f"{o.codigo} - {o.nombre}")
@@ -581,12 +604,16 @@ class AuloraApp(tk.Tk):
         materia = self._objeto_combo(self.cmb_materia_e, self.materias, lambda o: f"{o.codigo} - {o.nombre}")
         if not estudiante or not materia:
             messagebox.showwarning("Faltan datos", "Selecciona estudiante y materia."); return
-        motivo = estudiante.motivo_rechazo(materia)
-        if motivo:
-            messagebox.showerror("Matrícula rechazada", motivo); return
-        estudiante.asignar_materia(materia)
-        self._registrar_cambio("Matrícula", "Estudiante-Materia", f"{estudiante.nombre} → {materia.nombre}",
-                               Estudiante, "asignar_materia", "Se matriculó al estudiante")
+        # La matrícula asigna la franja y el aula sin pasos adicionales.
+        resultado = self.sistema.matricular(estudiante, materia, self.horarios, self.aulas)
+        if resultado["pendientes"]:
+            messagebox.showerror("Matrícula rechazada", resultado["pendientes"][0][1]); return
+        franjas = ", ".join(f"{h.dia_semana} {h.hora_inicio}" for _, h, _ in resultado["asignados"])
+        self._registrar_cambio("Matrícula", "Estudiante-Materia",
+                               f"{estudiante.nombre} → {materia.nombre} | {franjas}",
+                               SistemaAulora, "matricular", "Matrícula con horario asignado automáticamente")
+        self._refrescar("Horarios")
+        self._refrescar_relaciones()
         self._ver_horario()
 
     def _generar_horario_automatico(self):
@@ -626,13 +653,13 @@ class AuloraApp(tk.Tk):
         self._refrescar("Horarios")
         self._refrescar_relaciones()
 
-        asignados = len(resultado["asignados"])
+        asignados = len(resultado["asignados"])  # clases semanales
         pendientes = len(resultado["pendientes"])
         detalle = "\n".join(
             f"- {materia.nombre}: {motivo}"
             for materia, motivo in resultado["pendientes"]
         )
-        mensaje = f"Horarios asignados: {asignados}\nMaterias pendientes: {pendientes}"
+        mensaje = f"Clases semanales en su horario: {asignados}\nMaterias pendientes: {pendientes}"
         if detalle:
             mensaje += f"\n\nPendientes:\n{detalle}"
         messagebox.showinfo("Generación automática", mensaje)

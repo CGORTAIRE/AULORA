@@ -63,6 +63,14 @@ class Horario:
     def aula(self):
         return self.__aula
 
+    @property
+    def duracion_horas(self):
+        """Duración de la franja expresada en horas."""
+        def minutos(hora):
+            horas, mins = hora.split(":")
+            return int(horas) * 60 + int(mins)
+        return (minutos(self.__hora_fin) - minutos(self.__hora_inicio)) / 60
+
     # ---------- Comportamiento ----------
     def actualizar(self, dia_semana=None, hora_inicio=None, hora_fin=None):
         """Cambia uno o varios datos de una franja todavía libre."""

@@ -23,7 +23,7 @@ Aplicamos SOLID separando las responsabilidades y haciendo que el servicio depen
 
 ## 5. Demostración del sistema
 
-En la interfaz (`python interfaz.py`) cargamos los datos de prueba desde la pestaña Relaciones, generamos el horario de un estudiante y liberamos un horario. En la consola (`python main.py`) mostramos una asignación correcta, una asignación rechazada porque el profesor ya tiene una clase en ese horario y otra asignación válida en un día diferente.
+En la interfaz (`python interfaz.py`) cargamos los datos de prueba desde la pestaña Relaciones, matriculamos a un estudiante y el horario se asigna solo y liberamos un horario. En la consola (`python main.py`) mostramos una asignación correcta, una asignación rechazada porque el profesor ya tiene una clase en ese horario y otra asignación válida en un día diferente.
 
 ## 6. Cierre
 
