@@ -957,18 +957,18 @@ class AuloraApp(tk.Tk):
 
         asignados = len(resultado["asignados"])
         pendientes = len(resultado["pendientes"])
-        detalle = "\\n".join(
+        detalle = "\n".join(
             f"- {materia.nombre if materia else 'Grupo'}: {motivo}"
             for materia, motivo in resultado["pendientes"]
         )
         mensaje = (
-            f"Grupo: {estudiante.carrera.nombre} · Nivel {estudiante.nivel}\\n"
-            f"Estudiantes incluidos: {len(resultado['estudiantes'])}\\n"
-            f"Franjas de clase generadas: {asignados}\\n"
+            f"Grupo: {estudiante.carrera.nombre} · Nivel {estudiante.nivel}\n"
+            f"Estudiantes incluidos: {len(resultado['estudiantes'])}\n"
+            f"Franjas de clase generadas: {asignados}\n"
             f"Materias pendientes: {pendientes}"
         )
         if detalle:
-            mensaje += f"\\n\\nRevisar:\\n{detalle}"
+            mensaje += f"\n\nRevisar:\n{detalle}"
         messagebox.showinfo("Resultado de generación automática", mensaje)
         self.cmb_estudiante.set(
             f"{estudiante.cedula} - {estudiante.nombre} {estudiante.apellido}"
