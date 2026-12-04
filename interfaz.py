@@ -354,7 +354,7 @@ class AuloraApp(tk.Tk):
             return (objeto.id_materia, objeto.codigo, objeto.nombre,
                     objeto.creditos, objeto.nivel, objeto.tipo_aula or "Cualquiera")
         if nombre == "Profesores":
-            return (objeto.id_profesor, objeto.cedula, objeto.nombre, objeto.apellido)
+            return (objeto.id_profesor, objeto.cedula, objeto.nombre, objeto.apellido, objeto.especialidad)
         if nombre == "Aulas":
             return (objeto.id_aula, objeto.codigo, objeto.nombre, objeto.capacidad, objeto.tipo)
         return (objeto.id_estudiante, objeto.cedula, objeto.nombre, objeto.apellido, objeto.nivel)
