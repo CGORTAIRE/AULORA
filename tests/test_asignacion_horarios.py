@@ -177,5 +177,22 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
             Horario(2, "Lunes", "09:00", "11:00"), segunda, otro, otra_aula))
 
 
+    def test_matricula_asigna_horario_automaticamente(self):
+        sistema = SistemaAulora()
+        self.materia.asignar_profesor(self.profesor)
+        alumno = Estudiante(1, "001", "Luis", "Mora", 3)
+        franjas = [Horario(1, "Lunes", "08:00", "10:00")]
+        resultado = sistema.matricular(alumno, self.materia, franjas, [self.aula])
+        self.assertEqual(resultado["pendientes"], [])
+        self.assertEqual(alumno.consultar_horario(), franjas)
+
+    def test_matricula_sin_franja_disponible_se_rechaza(self):
+        self.materia.asignar_profesor(self.profesor)
+        alumno = Estudiante(1, "001", "Luis", "Mora", 3)
+        resultado = SistemaAulora().matricular(alumno, self.materia, [], [self.aula])
+        self.assertEqual(len(resultado["pendientes"]), 1)
+        self.assertEqual(alumno.materias, [])
+
+
 if __name__ == "__main__":
     unittest.main()

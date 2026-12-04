@@ -26,6 +26,10 @@ La ventana permite registrar, editar y eliminar carreras, materias, profesores, 
 - Un profesor con franjas de disponibilidad marcadas solo recibe clases dentro de ellas.
 - **Consultar horario del estudiante** muestra día, hora, materia, profesor y aula.
 
+## Asignación automática
+- **Matricular (asigna horario)** asigna franja y aula si la materia aún no tiene clase, y muestra el horario.
+- **Matricular todo el nivel automáticamente** hace lo mismo con todas las materias pendientes del nivel.
+
 ## Guardado de información
 Los datos se guardan localmente en `data/aulora_v2.pkl`. La carpeta y el archivo se crean automáticamente al guardar el primer cambio. La información se conserva al cerrar y volver a abrir la aplicación en el mismo equipo.
 

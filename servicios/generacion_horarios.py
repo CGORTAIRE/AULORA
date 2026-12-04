@@ -13,6 +13,7 @@ class ServicioGeneracionHorarios:
 
         for materia in materias:
             if materia in estudiante.materias:
+                pendientes.append((materia, "Ya está matriculado en la materia"))
                 continue
 
             # Si la materia ya tiene clase programada, solo se matricula:

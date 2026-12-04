@@ -373,8 +373,8 @@ class AuloraApp(tk.Tk):
         ttk.Separator(der).pack(fill="x", pady=8)
         self.cmb_estudiante = self._combo(der, "Estudiante")
         self.cmb_materia_e = self._combo(der, "Materia")
-        ttk.Button(der, text="Matricular estudiante", command=self._matricular).pack(anchor="w", pady=(0, 8))
-        ttk.Button(der, text="Generar horario automáticamente", command=self._generar_horario_automatico).pack(anchor="w", pady=(0, 8))
+        ttk.Button(der, text="Matricular (asigna horario)", command=self._matricular).pack(anchor="w", pady=(0, 8))
+        ttk.Button(der, text="Matricular todo el nivel automáticamente", command=self._generar_horario_automatico).pack(anchor="w", pady=(0, 8))
         ttk.Button(der, text="Consultar horario del estudiante", command=self._ver_horario).pack(anchor="w")
         self.relaciones_info = ttk.Label(frame, text="", justify="left")
         self.relaciones_info.pack(anchor="w", pady=12)
@@ -581,12 +581,16 @@ class AuloraApp(tk.Tk):
         materia = self._objeto_combo(self.cmb_materia_e, self.materias, lambda o: f"{o.codigo} - {o.nombre}")
         if not estudiante or not materia:
             messagebox.showwarning("Faltan datos", "Selecciona estudiante y materia."); return
-        motivo = estudiante.motivo_rechazo(materia)
-        if motivo:
-            messagebox.showerror("Matrícula rechazada", motivo); return
-        estudiante.asignar_materia(materia)
-        self._registrar_cambio("Matrícula", "Estudiante-Materia", f"{estudiante.nombre} → {materia.nombre}",
-                               Estudiante, "asignar_materia", "Se matriculó al estudiante")
+        # La matrícula asigna la franja y el aula sin pasos adicionales.
+        resultado = self.sistema.matricular(estudiante, materia, self.horarios, self.aulas)
+        if resultado["pendientes"]:
+            messagebox.showerror("Matrícula rechazada", resultado["pendientes"][0][1]); return
+        _, horario, _ = resultado["asignados"][0]
+        self._registrar_cambio("Matrícula", "Estudiante-Materia",
+                               f"{estudiante.nombre} → {materia.nombre} | {horario}",
+                               SistemaAulora, "matricular", "Matrícula con horario asignado automáticamente")
+        self._refrescar("Horarios")
+        self._refrescar_relaciones()
         self._ver_horario()
 
     def _generar_horario_automatico(self):
