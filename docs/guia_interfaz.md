@@ -3,6 +3,7 @@
 ## Requisitos
 - Python 3.10 o superior.
 - Tkinter, que viene incluido en la mayoría de instalaciones oficiales de Python.
+- Pillow, para exportar horarios como imágenes PNG. Instalar con `pip install -r requirements.txt`.
 
 ## Ejecución
 Desde la carpeta raíz del proyecto:
@@ -24,7 +25,8 @@ La ventana permite registrar, editar y eliminar carreras, materias, profesores, 
 - No se asigna ni se matricula si se supera la capacidad del aula.
 - Un estudiante inscrito en una carrera solo se matricula en materias de esa carrera.
 - Un profesor con franjas de disponibilidad marcadas solo recibe clases dentro de ellas.
-- **Consultar horario del estudiante** muestra día, hora, materia, profesor y aula.
+- **Consultar horario del estudiante** muestra día, hora, materia, profesor y aula en una cuadrícula semanal y una tabla detallada.
+- Desde la ventana del horario se puede usar **Exportar horario como imagen PNG** para guardar una imagen semanal con los datos del estudiante, materias, horas, profesores y aulas.
 
 ## Asignación automática
 - **Matricular (asigna horario)** asigna franja y aula si la materia aún no tiene clase, y muestra el horario.
