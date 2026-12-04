@@ -26,3 +26,9 @@ class SistemaAulora:
     def generar_horario_estudiante(self, estudiante, materias, horarios, aulas):
         """Delega la generación automática al servicio especializado."""
         return self.__generador.generar(estudiante, materias, horarios, aulas)
+
+    def generar_horario_nivel(self, carrera, nivel, estudiantes, materias, horarios, aulas):
+        """Genera un horario compartido para todos los estudiantes del nivel."""
+        return self.__generador.generar_nivel(
+            carrera, nivel, estudiantes, materias, horarios, aulas
+        )
