@@ -1074,28 +1074,10 @@ class AuloraApp(tk.Tk):
         llenar("cmb_carrera", self.carreras, lambda o: f"{o.codigo} - {o.nombre}")
         llenar("cmb_grupo", self.grupos, lambda o: o.nombre)
         if hasattr(self, "lista_materias_carrera"):
-            seleccionadas = {
-                self.lista_materias_carrera.get(i)
-                for i in self.lista_materias_carrera.curselection()
-            }
-            self.lista_materias_carrera.delete(0, "end")
-            for materia in self.materias:
-                etiqueta = f"{materia.codigo} - {materia.nombre}"
-                self.lista_materias_carrera.insert("end", etiqueta)
-                if etiqueta in seleccionadas:
-                    self.lista_materias_carrera.selection_set("end")
+            self._filtrar_materias_carrera()
         llenar("cmb_profesor", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
         if hasattr(self, "lista_materias_prof"):
-            seleccionadas = {
-                self.lista_materias_prof.get(i)
-                for i in self.lista_materias_prof.curselection()
-            }
-            self.lista_materias_prof.delete(0, "end")
-            for materia in self.materias:
-                etiqueta = f"{materia.codigo} - {materia.nombre}"
-                self.lista_materias_prof.insert("end", etiqueta)
-                if etiqueta in seleccionadas:
-                    self.lista_materias_prof.selection_set("end")
+            self._filtrar_materias_prof()
         llenar("cmb_horario", [h for h in self.horarios if h.estado == "Libre"], str)
         llenar("cmb_materia_h", self.materias, lambda o: f"{o.codigo} - {o.nombre}")
         llenar("cmb_profesor_h", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
