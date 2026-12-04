@@ -76,7 +76,10 @@ class Estudiante(Persona):
         """Explica por qué no puede matricularse; None si sí puede."""
         if materia in self.__materias:
             return "Ya está matriculado en la materia"
-        if self.__carrera and materia not in self.__carrera.consultar_materias():
+        if self.__carrera and not any(
+            original.codigo == materia.codigo
+            for original in self.__carrera.consultar_materias()
+        ):
             return "La materia no pertenece a su carrera"
         if not materia.tiene_cupo():
             return "El aula no tiene capacidad para más estudiantes"
