@@ -1276,9 +1276,9 @@ class AuloraApp(tk.Tk):
             f"Materias pendientes: {pendientes}"
         )
         if detalle_aulas:
-            mensaje += "\\n\\nAulas asignadas automáticamente:\\n" + "\\n".join(detalle_aulas)
+            mensaje += "\n\nAulas asignadas automáticamente:\n" + "\n".join(detalle_aulas)
         if detalle_docentes:
-            mensaje += "\\n\\nDocentes responsables:\\n" + "\\n".join(detalle_docentes)
+            mensaje += "\n\nDocentes responsables:\n" + "\n".join(detalle_docentes)
         if detalle:
             mensaje += f"\n\nRevisar:\n{detalle}"
         messagebox.showinfo("Resultado de generación automática", mensaje)
