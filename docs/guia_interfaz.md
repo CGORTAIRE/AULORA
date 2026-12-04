@@ -19,8 +19,15 @@ La ventana permite registrar, editar y eliminar carreras, materias, profesores, 
 - **Liberar seleccionado** (pestaña Horarios) deshace una asignación.
 - No se puede eliminar un registro que esté en uso (materia, profesor, aula u horario asignado).
 
+## Restricciones y consulta
+- Cada materia puede exigir un tipo de aula (`Teoría`, `Laboratorio` o `Cualquiera`).
+- No se asigna ni se matricula si se supera la capacidad del aula.
+- Un estudiante inscrito en una carrera solo se matricula en materias de esa carrera.
+- Un profesor con franjas de disponibilidad marcadas solo recibe clases dentro de ellas.
+- **Consultar horario del estudiante** muestra día, hora, materia, profesor y aula.
+
 ## Guardado de información
-Los datos se guardan localmente en `data/aulora.pkl`. La carpeta y el archivo se crean automáticamente al guardar el primer cambio. La información se conserva al cerrar y volver a abrir la aplicación en el mismo equipo.
+Los datos se guardan localmente en `data/aulora_v2.pkl`. La carpeta y el archivo se crean automáticamente al guardar el primer cambio. La información se conserva al cerrar y volver a abrir la aplicación en el mismo equipo.
 
 ## Trazabilidad para la exposición
 La pestaña **Registro de cambios** muestra la acción, entidad afectada, archivo Python y rango de líneas del método responsable. Los rangos se obtienen en tiempo de ejecución con `inspect.getsourcelines()`, así que corresponden a la versión del código instalada al ejecutar el programa.

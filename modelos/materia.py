@@ -1,13 +1,16 @@
 class Materia:
+    """Asignatura de una carrera y un nivel académico."""
 
-    def __init__(self, id_materia, codigo, nombre, creditos, nivel):
+    def __init__(self, id_materia, codigo, nombre, creditos, nivel, tipo_aula=None):
         self.__id_materia = id_materia
         self.__codigo = codigo
         self.nombre = nombre
         self.creditos = creditos
         self.__nivel = nivel
         self.__profesor = None  
-        self.__horarios = []     
+        self.__horarios = []
+        self.__estudiantes = []
+        self.tipo_aula = tipo_aula
 
     @property
     def id_materia(self):
@@ -46,6 +49,19 @@ class Materia:
         self.__nivel = valor
 
     @property
+    def tipo_aula(self):
+        """Tipo de aula requerido; None significa que sirve cualquiera."""
+        return self.__tipo_aula
+
+    @tipo_aula.setter
+    def tipo_aula(self, valor):
+        self.__tipo_aula = None if valor in (None, "", "Cualquiera") else valor
+
+    @property
+    def estudiantes(self):
+        return list(self.__estudiantes)
+
+    @property
     def profesor(self):
         return self.__profesor
 
@@ -68,8 +84,24 @@ class Materia:
             self.nivel = nivel
 
     def asignar_profesor(self, profesor):
-        
+        if self.__horarios and profesor is not self.__profesor:
+            raise ValueError("Libere los horarios antes de cambiar el docente")
         self.__profesor = profesor
+
+    def tiene_cupo(self):
+        """True si todas las aulas de la materia admiten un estudiante más."""
+        return all(
+            h.aula is None or h.aula.tiene_capacidad_para(len(self.__estudiantes) + 1)
+            for h in self.__horarios
+        )
+
+    def inscribir(self, estudiante):
+        if estudiante not in self.__estudiantes:
+            self.__estudiantes.append(estudiante)
+
+    def retirar(self, estudiante):
+        if estudiante in self.__estudiantes:
+            self.__estudiantes.remove(estudiante)
 
     def agregar_horario(self, horario):
         if horario not in self.__horarios:

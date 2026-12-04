@@ -8,6 +8,7 @@ class Estudiante(Persona):
         super().__init__(id_estudiante, cedula, nombre, apellido)
         self.__nivel = nivel
         self.__materias = []
+        self.__carrera = None
 
     @property
     def id_estudiante(self):
@@ -22,6 +23,15 @@ class Estudiante(Persona):
         if valor <= 0:
             raise ValueError("El nivel debe ser mayor que 0")
         self.__nivel = valor
+
+    @property
+    def carrera(self):
+        return self.__carrera
+
+    def asignar_carrera(self, carrera):
+        if any(m not in carrera.consultar_materias() for m in self.__materias):
+            raise ValueError("El estudiante cursa materias que no son de esa carrera")
+        self.__carrera = carrera
 
     @property
     def materias(self):
@@ -40,17 +50,34 @@ class Estudiante(Persona):
         if nivel is not None:
             self.nivel = nivel
 
-    def asignar_materia(self, materia):
-        """Matricula al estudiante si no repite materia ni tiene cruces."""
+    def motivo_rechazo(self, materia):
+        """Explica por qué no puede matricularse; None si sí puede."""
         if materia in self.__materias:
-            return False
+            return "Ya está matriculado en la materia"
+        if self.__carrera and materia not in self.__carrera.consultar_materias():
+            return "La materia no pertenece a su carrera"
+        if not materia.tiene_cupo():
+            return "El aula no tiene capacidad para más estudiantes"
         for h_nuevo in materia.horarios:
             for otra in self.__materias:
                 for h_otro in otra.horarios:
                     if h_nuevo.se_solapa_con(h_otro):
-                        return False
+                        return "Se cruza con el horario del estudiante"
+        return None
+
+    def asignar_materia(self, materia):
+        """Matricula al estudiante si cumple todas las restricciones."""
+        if self.motivo_rechazo(materia):
+            return False
         self.__materias.append(materia)
+        materia.inscribir(self)
         return True
+
+    def retirar_materia(self, materia):
+        """Anula la matrícula y libera el cupo."""
+        if materia in self.__materias:
+            self.__materias.remove(materia)
+            materia.retirar(self)
 
     def consultar_horario(self):
         """Devuelve una copia de los horarios de sus materias."""

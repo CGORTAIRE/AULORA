@@ -18,6 +18,13 @@ Organizar las materias, docentes, aulas, estudiantes y franjas horarias de una c
 | Juan Ávila | Estudiante | `modelos/estudiante.py` |
 | Daniel Vélez | Horario | `modelos/horario.py` |
 
+## Restricciones que valida el sistema
+
+- Sin cruces de profesor, aula ni materias del estudiante.
+- Capacidad y tipo de aula.
+- Disponibilidad declarada por cada profesor.
+- Estudiantes y materias relacionados por carrera.
+
 ## Aplicación de los contenidos de la rúbrica
 
 ### Unidad 1. Fundamentos de POO

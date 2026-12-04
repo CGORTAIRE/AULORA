@@ -22,7 +22,12 @@ class ServicioGeneracionHorarios:
                     existente = materia.horarios[0]
                     asignados.append((materia, existente, existente.aula))
                 else:
-                    pendientes.append((materia, "Se cruza con el horario del estudiante"))
+                    pendientes.append((materia, estudiante.motivo_rechazo(materia)))
+                continue
+
+            motivo = estudiante.motivo_rechazo(materia)
+            if motivo:
+                pendientes.append((materia, motivo))
                 continue
 
             profesor = materia.profesor
@@ -44,7 +49,9 @@ class ServicioGeneracionHorarios:
                     continue
 
                 for aula in aulas:
-                    if not aula.esta_disponible(horario):
+                    # El aula debe estar libre y admitir al nuevo estudiante.
+                    if not (aula.esta_disponible(horario)
+                            and aula.tiene_capacidad_para(len(materia.estudiantes) + 1)):
                         continue
 
                     if self.__sistema.asignar_horario(

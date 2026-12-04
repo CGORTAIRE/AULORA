@@ -30,6 +30,18 @@ class ServicioAsignacionHorarios:
         if materia.profesor is not None and materia.profesor is not profesor:
             return False
 
+        # Restricciones de la materia: tipo de aula y capacidad.
+        if materia.tipo_aula and materia.tipo_aula.lower() != aula.tipo.lower():
+            return False
+        if not aula.tiene_capacidad_para(len(materia.estudiantes)):
+            return False
+
+        # La nueva franja no puede cruzarse con la agenda de los matriculados.
+        if any(horario.se_solapa_con(otro)
+               for estudiante in materia.estudiantes
+               for otro in estudiante.consultar_horario()):
+            return False
+
         if not self.__politica.es_valida(horario, profesor, aula):
             return False
 

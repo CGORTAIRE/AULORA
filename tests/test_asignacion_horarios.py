@@ -1,6 +1,6 @@
 import unittest
 
-from modelos import Aula, Estudiante, Horario, Materia, Persona, Profesor
+from modelos import Aula, Carrera, Estudiante, Horario, Materia, Persona, Profesor
 from servicios import (
     FabricaHorarios,
     PoliticaAsignacion,
@@ -134,6 +134,47 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
     def test_aula_rechaza_capacidad_invalida(self):
         with self.assertRaises(ValueError):
             Aula(2, "A-2", "Aula 2", 0, "Teoría")
+
+
+    def test_respeta_capacidad_del_aula(self):
+        pequena = Aula(3, "A-3", "Aula 3", 1, "Teoría")
+        self.servicio.asignar(Horario(1, "Lunes", "08:00", "10:00"), self.materia, self.profesor, pequena)
+        uno, dos = (Estudiante(i, f"00{i}", "Luis", "Mora", 3) for i in (1, 2))
+        self.assertTrue(uno.asignar_materia(self.materia))
+        self.assertFalse(dos.asignar_materia(self.materia))
+        uno.retirar_materia(self.materia)
+        self.assertTrue(dos.asignar_materia(self.materia))
+
+    def test_respeta_tipo_de_aula(self):
+        practica = Materia(8, "LAB", "Redes", 3, 3, "Laboratorio")
+        horario = Horario(1, "Lunes", "08:00", "10:00")
+        self.assertFalse(self.servicio.asignar(horario, practica, self.profesor, self.aula))
+
+    def test_respeta_disponibilidad_del_profesor(self):
+        self.profesor.agregar_disponibilidad("Martes", "07:00", "12:00")
+        self.assertFalse(self.servicio.asignar(
+            Horario(1, "Lunes", "08:00", "10:00"), self.materia, self.profesor, self.aula))
+        self.assertTrue(self.servicio.asignar(
+            Horario(2, "Martes", "08:00", "10:00"), self.materia, self.profesor, self.aula))
+
+    def test_solo_matricula_materias_de_su_carrera(self):
+        carrera = Carrera(1, "TI", "Tecnologías", "Ciencias")
+        alumno = Estudiante(1, "001", "Luis", "Mora", 3)
+        alumno.asignar_carrera(carrera)
+        self.assertFalse(alumno.asignar_materia(self.materia))
+        carrera.agregar_materia(self.materia)
+        self.assertTrue(alumno.asignar_materia(self.materia))
+
+    def test_no_programa_una_clase_que_cruza_a_un_matriculado(self):
+        otro = Profesor(2, "0009", "Eva", "Ruiz")
+        otra_aula = Aula(2, "A-2", "Aula 2", 30, "Teoría")
+        segunda = Materia(2, "BD", "Datos", 4, 3)
+        alumno = Estudiante(1, "001", "Luis", "Mora", 3)
+        self.servicio.asignar(Horario(1, "Lunes", "08:00", "10:00"), self.materia, self.profesor, self.aula)
+        alumno.asignar_materia(self.materia)
+        alumno.asignar_materia(segunda)
+        self.assertFalse(self.servicio.asignar(
+            Horario(2, "Lunes", "09:00", "11:00"), segunda, otro, otra_aula))
 
 
 if __name__ == "__main__":
