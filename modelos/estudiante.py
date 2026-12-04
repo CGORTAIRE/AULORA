@@ -10,6 +10,7 @@ class Estudiante(Persona):
         self.__paralelo = paralelo
         self.__jornada = jornada
         self.__materias = []
+        self.__materias_arrastre = []
         self.__carrera = None
 
     @property
@@ -59,6 +60,36 @@ class Estudiante(Persona):
     def materias(self):
         return list(self.__materias)
 
+    @property
+    def materias_arrastre(self):
+        """Materias de niveles anteriores que el estudiante está repitiendo."""
+        return list(getattr(self, "_Estudiante__materias_arrastre", []))
+
+    def asignar_materia_arrastre(self, materia):
+        """Inscribe una materia pendiente de un nivel anterior.
+
+        La materia debe tener un horario generado. Reutiliza la matrícula
+        normal para validar carrera, cupo y cruces individuales.
+        """
+        if materia.nivel >= self.nivel:
+            raise ValueError("El arrastre debe pertenecer a un semestre anterior")
+        if any(m.codigo == materia.codigo for m in self.__materias):
+            raise ValueError("El estudiante ya cursa esa materia")
+        if not materia.horarios:
+            raise ValueError("Primero debe generarse el horario de esa materia")
+        if not materia.profesor:
+            raise ValueError("La materia todavía no tiene docente asignado")
+        if not self.__carrera:
+            raise ValueError("Primero debe asignarse una carrera al estudiante")
+        if not any(original.codigo == materia.codigo
+                   for original in self.__carrera.consultar_materias()):
+            raise ValueError("La materia no pertenece a la carrera del estudiante")
+        if not self.asignar_materia(materia):
+            raise ValueError(self.motivo_rechazo(materia) or
+                             "No se pudo matricular la materia de arrastre")
+        self.__materias_arrastre.append(materia)
+        return True
+
     def registrar(self):
         """Implementación concreta del método abstracto Persona.registrar."""
         print(f"Estudiante registrado: {self.nombre} {self.apellido}")
@@ -103,6 +134,8 @@ class Estudiante(Persona):
         if materia in self.__materias:
             self.__materias.remove(materia)
             materia.retirar(self)
+        if materia in self.materias_arrastre:
+            self.__materias_arrastre.remove(materia)
 
     def consultar_horario(self):
         """Devuelve una copia de los horarios de sus materias."""
