@@ -85,7 +85,7 @@ class AuloraApp(tk.Tk):
         DATA.parent.mkdir(parents=True, exist_ok=True)
         datos = {n: getattr(self, n) for n in (
             "carreras", "materias", "profesores", "aulas",
-            "estudiantes", "horarios", "historial")}
+            "estudiantes", "horarios", "historial", "grupos")}
         with DATA.open("wb") as archivo:
             pickle.dump(datos, archivo)
 
@@ -1028,7 +1028,7 @@ class AuloraApp(tk.Tk):
         self._registrar_cambio(
             "Carga de demostración", "Malla TI 2024",
             "8 semestres, 45 asignaturas, 24 paralelos, 720 estudiantes, "
-            "6 aulas y 40 franjas semanales",
+            "18 aulas y franjas para tres jornadas",
             AuloraApp, "_cargar_datos_demo",
             "Datos de prueba basados en la malla curricular TI 2024; "
             "personas, aulas y franjas son ficticias"
@@ -1059,6 +1059,7 @@ class AuloraApp(tk.Tk):
             if hasattr(self, combo):
                 getattr(self, combo)["values"] = [formato(o) for o in lista]
         llenar("cmb_carrera", self.carreras, lambda o: f"{o.codigo} - {o.nombre}")
+        llenar("cmb_grupo", self.grupos, lambda o: o.nombre)
         if hasattr(self, "lista_materias_carrera"):
             seleccionadas = {
                 self.lista_materias_carrera.get(i)
