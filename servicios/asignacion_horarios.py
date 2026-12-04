@@ -66,12 +66,14 @@ class ServicioAsignacionHorarios:
         self.liberar(horario)
         try:
             horario.actualizar(dia_semana, hora_inicio, hora_fin)
+            materia.asignar_profesor(profesor)
             if self.asignar(horario, materia, profesor, aula):
                 return True
         except ValueError:
             pass
 
-        # Si la nueva combinación no es válida, restaura la asignación original.
+        # Si la nueva combinación no es válida, restaura también el docente original.
+        materia.asignar_profesor(profesor_anterior)
         horario.actualizar(dia_anterior, inicio_anterior, fin_anterior)
         if not self.asignar(horario, materia, profesor_anterior, aula_anterior):
             raise RuntimeError("No se pudo restaurar la asignación original")
