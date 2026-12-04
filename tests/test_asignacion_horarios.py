@@ -219,5 +219,59 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
         self.assertEqual(alumno.materias, [])
 
 
+
+    def test_generacion_automatica_para_toda_la_carrera_y_nivel(self):
+        sistema = SistemaAulora()
+        carrera = Carrera(10, "TI", "Tecnologías", "Facultad")
+        materia = Materia(10, "POO", "Programación Orientada a Objetos", 2, 1)
+        materia.asignar_profesor(self.profesor)
+        carrera.agregar_materia(materia)
+        estudiantes = [
+            Estudiante(i, f"00{i}", "Estudiante", str(i), 1)
+            for i in (1, 2, 3)
+        ]
+        for estudiante in estudiantes:
+            estudiante.asignar_carrera(carrera)
+        franjas = [
+            Horario(10, "Lunes", "08:00", "09:00"),
+            Horario(11, "Martes", "08:00", "09:00"),
+        ]
+        aula = Aula(10, "A-10", "Aula grupo", 3, "Teoría")
+
+        resultado = sistema.generar_horario_nivel(
+            carrera, 1, estudiantes, [materia], franjas, [aula]
+        )
+
+        self.assertEqual(len(resultado["estudiantes"]), 3)
+        self.assertEqual(len(resultado["asignados"]), 2)
+        self.assertEqual(resultado["pendientes"], [])
+        for estudiante in estudiantes:
+            self.assertIn(materia, estudiante.materias)
+            self.assertEqual(len(estudiante.consultar_horario()), 2)
+
+    def test_generacion_de_nivel_respeta_capacidad_del_aula(self):
+        sistema = SistemaAulora()
+        carrera = Carrera(11, "TI", "Tecnologías", "Facultad")
+        materia = Materia(11, "BD", "Bases de Datos", 1, 1)
+        materia.asignar_profesor(self.profesor)
+        carrera.agregar_materia(materia)
+        estudiantes = [
+            Estudiante(i, f"10{i}", "Estudiante", str(i), 1)
+            for i in (1, 2, 3)
+        ]
+        for estudiante in estudiantes:
+            estudiante.asignar_carrera(carrera)
+        franjas = [Horario(12, "Miércoles", "08:00", "09:00")]
+        aula = Aula(11, "A-11", "Aula pequeña", 2, "Teoría")
+
+        resultado = sistema.generar_horario_nivel(
+            carrera, 1, estudiantes, [materia], franjas, [aula]
+        )
+
+        self.assertEqual(resultado["asignados"], [])
+        self.assertEqual(len(resultado["pendientes"]), 1)
+        self.assertEqual(franjas[0].estado, "Libre")
+        self.assertTrue(all(materia not in e.materias for e in estudiantes))
+
 if __name__ == "__main__":
     unittest.main()
