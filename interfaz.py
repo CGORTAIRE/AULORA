@@ -719,6 +719,19 @@ class AuloraApp(tk.Tk):
             activeforeground="white", relief="flat", padx=14, pady=9,
             font=("Segoe UI", 9, "bold"), cursor="hand2"
         ).pack(anchor="w", pady=(3, 0))
+        arrastre = seccion(
+            preparar, "C. Materias de arrastre",
+            "Inscribe individualmente una materia pendiente de un semestre anterior. Solo aparecen materias con horario generado, docente y cupo disponibles."
+        )
+        self.cmb_estudiante_arrastre = self._combo(arrastre, "Estudiante")
+        self.cmb_estudiante_arrastre.bind("<<ComboboxSelected>>", self._actualizar_opciones_arrastre)
+        ttk.Label(arrastre, text="Materia pendiente de un semestre anterior:").pack(anchor="w", pady=(7, 3))
+        self.cmb_materia_arrastre = ttk.Combobox(arrastre, state="readonly", width=70)
+        self.cmb_materia_arrastre.pack(anchor="w", fill="x")
+        ttk.Button(
+            arrastre, text="MATRICULAR MATERIA DE ARRASTRE",
+            command=self._matricular_arrastre
+        ).pack(anchor="w", pady=(7, 0))
 
         docentes = seccion(
             preparar, "C. Docentes",
@@ -848,12 +861,100 @@ class AuloraApp(tk.Tk):
             consulta, text="CONSULTAR HORARIO",
             command=self._ver_horario_desde_consulta
         ).pack(anchor="w", pady=(7, 0))
+        consulta_docente = seccion(
+            consultar, "Docente",
+            "Consulta todas las clases asignadas al profesor seleccionado."
+        )
+        self.cmb_profesor_consulta = self._combo(consulta_docente, "Profesor")
+        ttk.Button(
+            consulta_docente, text="CONSULTAR HORARIO DEL DOCENTE",
+            command=self._ver_horario_profesor_desde_consulta
+        ).pack(anchor="w", pady=(7, 0))
 
         self.relaciones_info = tk.Label(
             frame, text="", bg="#f4f7fb", fg="#667085", justify="left"
         )
         self.relaciones_info.pack(anchor="w", padx=24, pady=(2, 8))
 
+    def _actualizar_opciones_arrastre(self, _evento=None):
+        estudiante = self._objeto_combo(
+            self.cmb_estudiante_arrastre, self.estudiantes,
+            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        )
+        opciones = {}
+        if estudiante and estudiante.carrera:
+            codigos_cursados = {m.codigo for m in estudiante.materias}
+            for grupo in self.grupos:
+                if grupo.carrera is not estudiante.carrera or grupo.nivel >= estudiante.nivel:
+                    continue
+                for materia in grupo.materias:
+                    if (materia.codigo in codigos_cursados or not materia.horarios
+                            or materia.profesor is None):
+                        continue
+                    etiqueta = (f"{materia.nivel}° · Paralelo {grupo.paralelo} · "
+                                f"{materia.codigo} - {materia.nombre}")
+                    opciones[etiqueta] = materia
+        self._mapa_materias_arrastre = opciones
+        self.cmb_materia_arrastre["values"] = list(opciones)
+        self.cmb_materia_arrastre.set("")
+
+    def _matricular_arrastre(self):
+        estudiante = self._objeto_combo(
+            self.cmb_estudiante_arrastre, self.estudiantes,
+            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        )
+        materia = getattr(self, "_mapa_materias_arrastre", {}).get(
+            self.cmb_materia_arrastre.get()
+        )
+        if estudiante is None or materia is None:
+            messagebox.showwarning("Faltan datos", "Selecciona un estudiante y una materia de arrastre.")
+            return
+        try:
+            estudiante.asignar_materia_arrastre(materia)
+        except ValueError as error:
+            messagebox.showwarning("No se pudo matricular", str(error))
+            return
+        self._registrar_cambio(
+            "Matrícula de arrastre", "Estudiante-Materia",
+            f"{estudiante.nombre} {estudiante.apellido} → {materia.codigo} {materia.nombre}",
+            Estudiante, "asignar_materia_arrastre",
+            "Matrícula individual validada por nivel, carrera, cupo y cruces"
+        )
+        self._guardar()
+        self._refrescar_todo()
+        self._actualizar_opciones_arrastre()
+        messagebox.showinfo("Arrastre registrado",
+            f"{materia.nombre} se añadió al horario de {estudiante.nombre}.")
+
+    def _ver_horario_profesor_desde_consulta(self):
+        profesor = self._objeto_combo(
+            self.cmb_profesor_consulta, self.profesores,
+            lambda o: f"{o.nombre} {o.apellido}"
+        )
+        if profesor is None:
+            messagebox.showwarning("Falta docente", "Selecciona un profesor.")
+            return
+        ventana = tk.Toplevel(self)
+        ventana.title(f"Horario de {profesor.nombre} {profesor.apellido}")
+        ventana.geometry("1000x620")
+        ventana.minsize(760, 450)
+        ttk.Label(ventana, text="HORARIO SEMANAL DEL DOCENTE",
+                  font=("Segoe UI", 16, "bold")).pack(anchor="w", padx=14, pady=(14, 4))
+        ttk.Label(ventana, text=f"Docente: {profesor.nombre} {profesor.apellido} · Especialidad: {profesor.especialidad}").pack(anchor="w", padx=14, pady=(0, 10))
+        tabla = self._tabla(ventana,
+            ("Día", "Hora", "Materia", "Semestre / paralelo", "Aula"),
+            (100, 110, 280, 180, 150), 12)
+        clases = sorted(profesor.horarios_asignados,
+            key=lambda h: (DIAS.index(h.dia_semana), h.hora_inicio))
+        for h in clases:
+            grupo = next((g for g in self.grupos if h.materia in g.materias), None)
+            grupo_txt = f"{grupo.nivel}° · {grupo.paralelo}" if grupo else f"{h.materia.nivel}°"
+            tabla.insert("", "end", values=(
+                h.dia_semana, f"{h.hora_inicio}-{h.hora_fin}",
+                f"{h.materia.codigo} - {h.materia.nombre}", grupo_txt, h.aula.codigo))
+        if not clases:
+            ttk.Label(ventana, text="Este docente todavía no tiene clases asignadas.",
+                      foreground="#667085").pack(anchor="w", padx=14, pady=12)
     def _ver_horario_desde_consulta(self):
         """Sincroniza la selección de consulta con el método existente."""
         estudiante = self._objeto_combo(
