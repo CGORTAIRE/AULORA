@@ -51,6 +51,32 @@ class ServicioAsignacionHorarios:
         materia.agregar_horario(horario)
         return True
 
+    def editar(self, horario, dia_semana, hora_inicio, hora_fin, profesor, aula) -> bool:
+        """Reasigna una clase conservando la integridad de agendas y validaciones."""
+        if horario.estado != "Asignado":
+            return False
+        materia = horario.materia
+        profesor_anterior = horario.profesor
+        aula_anterior = horario.aula
+        dia_anterior = horario.dia_semana
+        inicio_anterior = horario.hora_inicio
+        fin_anterior = horario.hora_fin
+
+        # Libera primero los recursos para permitir conservar el mismo docente/aula.
+        self.liberar(horario)
+        try:
+            horario.actualizar(dia_semana, hora_inicio, hora_fin)
+            if self.asignar(horario, materia, profesor, aula):
+                return True
+        except ValueError:
+            pass
+
+        # Si la nueva combinación no es válida, restaura la asignación original.
+        horario.actualizar(dia_anterior, inicio_anterior, fin_anterior)
+        if not self.asignar(horario, materia, profesor_anterior, aula_anterior):
+            raise RuntimeError("No se pudo restaurar la asignación original")
+        return False
+
     def liberar(self, horario: HorarioAsignable) -> bool:
         """Deshace una asignación en la franja, el docente, el aula y la materia."""
         if horario.estado != "Asignado":
