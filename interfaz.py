@@ -790,10 +790,11 @@ class AuloraApp(tk.Tk):
                     None
                 )
                 if clase:
+                    nombre_profesor = f"{clase.profesor.nombre} {clase.profesor.apellido}"
+                    inicial_apellido = nombre_profesor.split()[-1][0] + "." if nombre_profesor.split() else ""
                     contenido = (
-                        f"{clase.materia.codigo} · {clase.materia.nombre}\\n"
-                        f"Profesor: {clase.profesor.nombre} {clase.profesor.apellido}\\n"
-                        f"Aula: {clase.aula.codigo}"
+                        f"{clase.materia.codigo} · {clase.materia.nombre} · "
+                        f"{clase.profesor.nombre} {inicial_apellido} · {clase.aula.codigo}"
                     )
                 else:
                     contenido = "—"
