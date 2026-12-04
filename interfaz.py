@@ -554,67 +554,148 @@ class AuloraApp(tk.Tk):
         self._refrescar_relaciones()
 
     def _crear_relaciones(self):
+        """Organiza las operaciones en un flujo guiado de tres etapas."""
         frame = self.paginas["Asignaciones"]
         self._encabezado_pagina(
-            frame, "Asignaciones académicas",
-            "Vincula estudiantes, materias, docentes, aulas y franjas horarias"
+            frame, "Organizar horarios",
+            "Sigue las etapas en orden. No necesitas utilizar todas las opciones a la vez."
         )
-        acciones = tk.Frame(frame, bg="#f4f7fb")
-        acciones.pack(fill="x", padx=24, pady=(0, 12))
-        tk.Button(
-            acciones, text="Cargar datos de prueba de TI",
-            command=self._cargar_datos_demo, bg="#1f5b91", fg="white",
-            relief="flat", padx=12, pady=8
-        ).pack(anchor="w")
-        columnas = tk.Frame(frame, bg="#f4f7fb")
-        columnas.pack(fill="both", expand=True, padx=22, pady=4)
-        columnas.columnconfigure((0, 1), weight=1, uniform="col")
-        izq = tk.Frame(columnas, bg="white", padx=14, pady=12)
-        der = tk.Frame(columnas, bg="white", padx=14, pady=12)
-        izq.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
-        der.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
-        tk.Label(izq, text="RELACIONES ACADÉMICAS", bg="white", fg="#15345b",
-                 font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
-        self.cmb_carrera = self._combo(izq, "Carrera")
-        self.cmb_materia = self._combo(izq, "Materia")
-        ttk.Button(izq, text="Vincular materia con carrera",
-                   command=self._vincular_materia).pack(anchor="w", pady=4)
-        self.cmb_estudiante_c = self._combo(izq, "Estudiante")
-        ttk.Button(izq, text="Inscribir estudiante en la carrera",
-                   command=self._inscribir_carrera).pack(anchor="w", pady=4)
-        ttk.Separator(izq).pack(fill="x", pady=9)
-        self.cmb_materia_prof = self._combo(izq, "Materia")
-        self.cmb_profesor = self._combo(izq, "Profesor")
-        ttk.Button(izq, text="Asignar profesor a materia",
-                   command=self._asignar_profesor).pack(anchor="w", pady=4)
-        ttk.Separator(izq).pack(fill="x", pady=9)
-        self.cmb_profesor_d = self._combo(izq, "Profesor")
-        self.cmb_franja_d = self._combo(izq, "Franja")
-        ttk.Button(izq, text="Marcar disponibilidad del profesor",
-                   command=self._marcar_disponibilidad).pack(anchor="w", pady=4)
 
-        tk.Label(der, text="MATRÍCULA Y HORARIOS", bg="white", fg="#15345b",
-                 font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
-        self.cmb_horario = self._combo(der, "Horario libre")
-        self.cmb_materia_h = self._combo(der, "Materia")
-        self.cmb_profesor_h = self._combo(der, "Profesor")
+        notebook = ttk.Notebook(frame)
+        notebook.pack(fill="both", expand=True, padx=22, pady=(0, 8))
+
+        preparar = ttk.Frame(notebook, padding=16)
+        generar = ttk.Frame(notebook, padding=16)
+        consultar = ttk.Frame(notebook, padding=16)
+        notebook.add(preparar, text="1. Preparar información")
+        notebook.add(generar, text="2. Generar horarios")
+        notebook.add(consultar, text="3. Consultar horario")
+
+        def seccion(parent, titulo, descripcion):
+            caja = tk.LabelFrame(
+                parent, text=titulo, bg="white", fg="#15345b",
+                font=("Segoe UI", 10, "bold"), padx=12, pady=10
+            )
+            caja.pack(fill="x", pady=6)
+            tk.Label(
+                caja, text=descripcion, bg="white", fg="#667085",
+                font=("Segoe UI", 9), wraplength=760, justify="left"
+            ).pack(anchor="w", pady=(0, 7))
+            return caja
+
+        # ETAPA 1: preparar relaciones académicas y disponibilidad.
+        tk.Label(
+            preparar,
+            text="Antes de generar horarios, completa las relaciones necesarias.",
+            font=("Segoe UI", 11, "bold")
+        ).pack(anchor="w", pady=(0, 5))
+        tk.Label(
+            preparar,
+            text="Realiza estas operaciones cuando registres nuevos datos o necesites corregir una relación.",
+            foreground="#667085"
+        ).pack(anchor="w", pady=(0, 8))
+
+        relacion = seccion(preparar, "A. Carrera y materias", "Indica qué materias pertenecen a cada carrera.")
+        self.cmb_carrera = self._combo(relacion, "Carrera")
+        self.cmb_materia = self._combo(relacion, "Materia")
+        ttk.Button(relacion, text="Vincular materia con carrera",
+                   command=self._vincular_materia).pack(anchor="w", pady=(5, 0))
+
+        inscripcion = seccion(preparar, "B. Estudiantes", "Inscribe cada estudiante en su carrera.")
+        self.cmb_estudiante_c = self._combo(inscripcion, "Estudiante")
+        ttk.Button(inscripcion, text="Inscribir estudiante en la carrera",
+                   command=self._inscribir_carrera).pack(anchor="w", pady=(5, 0))
+
+        docentes = seccion(preparar, "C. Docentes", "Asigna a cada materia su profesor responsable.")
+        self.cmb_materia_prof = self._combo(docentes, "Materia")
+        self.cmb_profesor = self._combo(docentes, "Profesor")
+        ttk.Button(docentes, text="Asignar profesor a materia",
+                   command=self._asignar_profesor).pack(anchor="w", pady=(5, 0))
+
+        disponibilidad = seccion(preparar, "D. Disponibilidad", "Registra los días y franjas en que puede enseñar cada profesor.")
+        self.cmb_profesor_d = self._combo(disponibilidad, "Profesor")
+        self.cmb_franja_d = self._combo(disponibilidad, "Franja")
+        ttk.Button(disponibilidad, text="Guardar disponibilidad",
+                   command=self._marcar_disponibilidad).pack(anchor="w", pady=(5, 0))
+
+        # ETAPA 2: generación automática como acción principal.
+        tk.Label(
+            generar, text="Generación automática",
+            font=("Segoe UI", 14, "bold")
+        ).pack(anchor="w", pady=(2, 4))
+        tk.Label(
+            generar,
+            text=("Selecciona un estudiante para identificar su carrera y nivel. "
+                  "AULORA intentará organizar un horario común para todo ese grupo."),
+            foreground="#667085", wraplength=800, justify="left"
+        ).pack(anchor="w", pady=(0, 12))
+
+        grupo = seccion(generar, "Opción recomendada", "Genera las franjas de clase para todos los estudiantes de la misma carrera y nivel.")
+        self.cmb_estudiante = self._combo(grupo, "Estudiante de referencia")
+        tk.Button(
+            grupo, text="GENERAR HORARIO DEL GRUPO",
+            command=self._generar_horario_automatico,
+            bg="#1f5b91", fg="white", activebackground="#17466f",
+            activeforeground="white", relief="flat", padx=16, pady=10,
+            font=("Segoe UI", 10, "bold"), cursor="hand2"
+        ).pack(anchor="w", pady=(8, 2))
+
+        manual = ttk.LabelFrame(generar, text="Opciones manuales", padding=12)
+        manual.pack(fill="x", pady=10)
+        ttk.Label(
+            manual,
+            text="Utiliza estas opciones solo si necesitas asignar una franja o matricular a un estudiante individualmente.",
+            wraplength=780
+        ).pack(anchor="w", pady=(0, 8))
+
+        self.cmb_horario = self._combo(manual, "Horario libre")
+        self.cmb_materia_h = self._combo(manual, "Materia")
+        self.cmb_profesor_h = self._combo(manual, "Profesor")
         self.cmb_materia_h.bind("<<ComboboxSelected>>", self._sugerir_profesor_materia)
-        self.cmb_aula_h = self._combo(der, "Aula")
-        ttk.Button(der, text="Asignar horario y validar conflictos",
-                   command=self._asignar_horario).pack(anchor="w", pady=5)
-        ttk.Separator(der).pack(fill="x", pady=9)
-        self.cmb_estudiante = self._combo(der, "Estudiante")
-        self.cmb_materia_e = self._combo(der, "Materia")
-        ttk.Button(der, text="Matricular y asignar horario",
-                   command=self._matricular).pack(anchor="w", pady=4)
-        ttk.Button(der, text="Generar horarios de toda la carrera y nivel",
-                   command=self._generar_horario_automatico).pack(anchor="w", pady=4)
-        ttk.Button(der, text="Consultar horario semanal",
-                   command=self._ver_horario).pack(anchor="w", pady=4)
+        self.cmb_aula_h = self._combo(manual, "Aula")
+        ttk.Button(manual, text="Asignar horario manualmente y validar",
+                   command=self._asignar_horario).pack(anchor="w", pady=(5, 8))
+
+        ttk.Separator(manual).pack(fill="x", pady=5)
+        self.cmb_materia_e = self._combo(manual, "Materia para matrícula")
+        ttk.Button(manual, text="Matricular estudiante seleccionado",
+                   command=self._matricular).pack(anchor="w", pady=(5, 0))
+
+        # ETAPA 3: consulta separada para evitar mezclarla con la generación.
+        tk.Label(
+            consultar, text="Consultar horario semanal",
+            font=("Segoe UI", 14, "bold")
+        ).pack(anchor="w", pady=(4, 5))
+        tk.Label(
+            consultar,
+            text="Selecciona al estudiante cuyo horario deseas revisar. Aquí no se modifican las asignaciones.",
+            foreground="#667085", wraplength=780, justify="left"
+        ).pack(anchor="w", pady=(0, 12))
+        consulta = seccion(consultar, "Estudiante", "AULORA mostrará sus clases distribuidas por día y hora.")
+        self.cmb_estudiante_consulta = self._combo(consulta, "Estudiante")
+        ttk.Button(
+            consulta, text="CONSULTAR HORARIO",
+            command=self._ver_horario_desde_consulta
+        ).pack(anchor="w", pady=(7, 0))
+
         self.relaciones_info = tk.Label(
             frame, text="", bg="#f4f7fb", fg="#667085", justify="left"
         )
-        self.relaciones_info.pack(anchor="w", padx=24, pady=10)
+        self.relaciones_info.pack(anchor="w", padx=24, pady=(2, 8))
+
+    def _ver_horario_desde_consulta(self):
+        """Sincroniza la selección de consulta con el método existente."""
+        estudiante = self._objeto_combo(
+            self.cmb_estudiante_consulta, self.estudiantes,
+            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        )
+        if estudiante is None:
+            messagebox.showwarning("Falta estudiante", "Selecciona al estudiante que deseas consultar.")
+            return
+        self.cmb_estudiante.set(
+            f"{estudiante.cedula} - {estudiante.nombre} {estudiante.apellido}"
+        )
+        self._ver_horario()
 
     def _cargar_datos_demo(self):
         """Carga un conjunto ficticio para probar el primer semestre de TI."""
@@ -717,6 +798,7 @@ class AuloraApp(tk.Tk):
         llenar("cmb_profesor_h", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
         llenar("cmb_aula_h", self.aulas, lambda o: f"{o.codigo} - {o.nombre}")
         llenar("cmb_estudiante", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
+        llenar("cmb_estudiante_consulta", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_estudiante_c", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_profesor_d", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
         llenar("cmb_franja_d", self.horarios, self._franja)
