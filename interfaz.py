@@ -690,11 +690,35 @@ class AuloraApp(tk.Tk):
             command=self._asignar_profesor_materias
         ).pack(anchor="w", pady=(7, 0))
 
-        disponibilidad = seccion(preparar, "D. Disponibilidad", "Registra los días y franjas en que puede enseñar cada profesor.")
+        disponibilidad = seccion(
+            preparar, "D. Disponibilidad",
+            "Selecciona un profesor una sola vez y marca todas las franjas en las que puede enseñar. "
+            "Cada docente puede tener una disponibilidad diferente."
+        )
         self.cmb_profesor_d = self._combo(disponibilidad, "Profesor")
-        self.cmb_franja_d = self._combo(disponibilidad, "Franja")
-        ttk.Button(disponibilidad, text="Guardar disponibilidad",
-                   command=self._marcar_disponibilidad).pack(anchor="w", pady=(5, 0))
+        ttk.Label(
+            disponibilidad,
+            text="Franjas disponibles (selecciona varias con Ctrl o Shift):"
+        ).pack(anchor="w", pady=(7, 3))
+        lista_frame_disponibilidad = ttk.Frame(disponibilidad)
+        lista_frame_disponibilidad.pack(fill="x")
+        self.lista_franjas_disponibilidad = tk.Listbox(
+            lista_frame_disponibilidad, selectmode=tk.EXTENDED, height=7,
+            exportselection=False, font=("Segoe UI", 9)
+        )
+        barra_franjas = ttk.Scrollbar(
+            lista_frame_disponibilidad, orient="vertical",
+            command=self.lista_franjas_disponibilidad.yview
+        )
+        self.lista_franjas_disponibilidad.configure(
+            yscrollcommand=barra_franjas.set
+        )
+        self.lista_franjas_disponibilidad.pack(side="left", fill="x", expand=True)
+        barra_franjas.pack(side="right", fill="y")
+        ttk.Button(
+            disponibilidad, text="GUARDAR TODAS LAS FRANJAS SELECCIONADAS",
+            command=self._marcar_disponibilidades
+        ).pack(anchor="w", pady=(7, 0))
 
         # ETAPA 2: generación automática como acción principal.
         tk.Label(
@@ -905,7 +929,17 @@ class AuloraApp(tk.Tk):
         llenar("cmb_estudiante_consulta", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_estudiante_c", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_profesor_d", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
-        llenar("cmb_franja_d", self.horarios, self._franja)
+        if hasattr(self, "lista_franjas_disponibilidad"):
+            seleccionadas = {
+                self.lista_franjas_disponibilidad.get(i)
+                for i in self.lista_franjas_disponibilidad.curselection()
+            }
+            self.lista_franjas_disponibilidad.delete(0, "end")
+            for franja in self.horarios:
+                etiqueta = self._franja(franja)
+                self.lista_franjas_disponibilidad.insert("end", etiqueta)
+                if etiqueta in seleccionadas:
+                    self.lista_franjas_disponibilidad.selection_set("end")
         llenar("cmb_materia_e", self.materias, lambda o: f"{o.codigo} - {o.nombre}")
         if hasattr(self, "relaciones_info"):
             self.relaciones_info.config(text=f"Carreras: {len(self.carreras)}   Materias: {len(self.materias)}   Profesores: {len(self.profesores)}   Aulas: {len(self.aulas)}   Estudiantes: {len(self.estudiantes)}   Horarios: {len(self.horarios)}")
@@ -1022,16 +1056,57 @@ class AuloraApp(tk.Tk):
             mensaje += "\n\nNo se pudieron inscribir:\n" + "\n".join(errores)
         messagebox.showinfo("Resultado de inscripción", mensaje)
 
-    def _marcar_disponibilidad(self):
-        profesor = self._objeto_combo(self.cmb_profesor_d, self.profesores, lambda o: f"{o.nombre} {o.apellido}")
-        franja = self._objeto_combo(self.cmb_franja_d, self.horarios, self._franja)
-        if not profesor or not franja:
-            messagebox.showwarning("Faltan datos", "Selecciona un profesor y una franja."); return
-        profesor.agregar_disponibilidad(franja.dia_semana, franja.hora_inicio, franja.hora_fin)
-        self._registrar_cambio("Disponibilidad", "Profesor", f"{profesor.nombre}: {self._franja(franja)}",
-                               Profesor, "agregar_disponibilidad", "Solo dictará dentro de sus franjas marcadas")
-        messagebox.showinfo("Disponibilidad", "\n".join(
-            f"{d} {i}-{f}" for d, i, f in profesor.disponibilidad))
+    def _marcar_disponibilidades(self):
+        """Registra varias franjas disponibles para un docente en una operación."""
+        profesor = self._objeto_combo(
+            self.cmb_profesor_d, self.profesores,
+            lambda o: f"{o.nombre} {o.apellido}"
+        )
+        indices = self.lista_franjas_disponibilidad.curselection()
+        if profesor is None or not indices:
+            messagebox.showwarning(
+                "Faltan datos",
+                "Selecciona un profesor y al menos una franja."
+            )
+            return
+
+        franjas = [self.horarios[i] for i in indices]
+        nuevas = [
+            franja for franja in franjas
+            if (franja.dia_semana, franja.hora_inicio, franja.hora_fin)
+            not in profesor.disponibilidad
+        ]
+        if not nuevas:
+            messagebox.showinfo(
+                "Sin cambios",
+                "El profesor ya tiene registradas todas las franjas seleccionadas."
+            )
+            return
+
+        if not messagebox.askyesno(
+            "Confirmar disponibilidad",
+            f"¿Registrar {len(nuevas)} franjas para "
+            f"{profesor.nombre} {profesor.apellido}?"
+        ):
+            return
+
+        for franja in nuevas:
+            profesor.agregar_disponibilidad(
+                franja.dia_semana, franja.hora_inicio, franja.hora_fin
+            )
+
+        detalle = "\\n".join(self._franja(franja) for franja in nuevas)
+        self._registrar_cambio(
+            "Disponibilidad grupal", "Profesor",
+            f"{profesor.nombre} {profesor.apellido}: {detalle}",
+            Profesor, "agregar_disponibilidad",
+            f"Se registraron {len(nuevas)} franjas de disponibilidad"
+        )
+        messagebox.showinfo(
+            "Disponibilidad guardada",
+            f"Se registraron {len(nuevas)} franjas para "
+            f"{profesor.nombre} {profesor.apellido}."
+        )
 
     def _ver_horario(self):
         """Muestra el horario semanal del estudiante directamente en Tkinter."""
