@@ -11,7 +11,7 @@ import inspect
 import pickle
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from modelos import Aula, Carrera, Estudiante, Horario, Materia, Profesor
 from modelos.horario import DIAS
@@ -558,6 +558,122 @@ class AuloraApp(tk.Tk):
         for materia in estudiante.materias:
             if not materia.horarios:
                 detalle.insert("", "end", values=("Pendiente", "-", materia.nombre, "-", "-"))
+
+        acciones = ttk.Frame(ventana, padding=12)
+        acciones.pack(fill="x")
+        ttk.Button(
+            acciones, text="Exportar horario como imagen PNG",
+            command=lambda: self._exportar_horario_png(estudiante, clases)
+        ).pack(side="right")
+
+    def _exportar_horario_png(self, estudiante, clases):
+        """Exporta una vista semanal del horario a una imagen PNG."""
+        try:
+            from PIL import Image, ImageDraw, ImageFont
+        except ImportError:
+            messagebox.showerror(
+                "Falta una dependencia",
+                "Para exportar imágenes instala Pillow con: pip install -r requirements.txt"
+            )
+            return
+
+        destino = filedialog.asksaveasfilename(
+            parent=self, title="Guardar horario como imagen",
+            defaultextension=".png",
+            filetypes=[("Imagen PNG", "*.png")],
+            initialfile=f"Horario_{estudiante.nombre}_{estudiante.apellido}.png"
+        )
+        if not destino:
+            return
+
+        dias = list(DIAS[:5])
+        if any(h.dia_semana == DIAS[5] for h in clases):
+            dias.append(DIAS[5])
+        franjas = sorted({(h.hora_inicio, h.hora_fin) for h in clases})
+        if not franjas:
+            messagebox.showinfo("Horario vacío", "El estudiante todavía no tiene clases asignadas.")
+            return
+
+        ancho_hora, ancho_dia = 150, 245
+        alto_cabecera, alto_fila = 150, 132
+        margen = 50
+        ancho = margen * 2 + ancho_hora + ancho_dia * len(dias)
+        alto = margen * 2 + alto_cabecera + alto_fila * len(franjas)
+        imagen = Image.new("RGB", (ancho, alto), "#f4f7fb")
+        dibujo = ImageDraw.Draw(imagen)
+
+        fuentes = [
+            "C:/Windows/Fonts/arial.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        ]
+        fuentes_bold = [
+            "C:/Windows/Fonts/arialbd.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        ]
+        def fuente(tamano, negrita=False):
+            for ruta in (fuentes_bold if negrita else fuentes):
+                try:
+                    return ImageFont.truetype(ruta, tamano)
+                except OSError:
+                    pass
+            return ImageFont.load_default()
+
+        titulo, subtitulo = fuente(34, True), fuente(20)
+        encabezado, texto = fuente(18, True), fuente(16)
+        x0, y0 = margen, margen
+        dibujo.text((x0, y0), "AULORA · HORARIO ACADÉMICO", fill="#15345b", font=titulo)
+        dibujo.text(
+            (x0, y0 + 52),
+            f"Estudiante: {estudiante.nombre} {estudiante.apellido}   |   Nivel: {estudiante.nivel}",
+            fill="#52627a", font=subtitulo
+        )
+        tabla_y = y0 + 105
+        dibujo.rounded_rectangle(
+            (x0, tabla_y, ancho - margen, alto - margen),
+            radius=18, fill="#ffffff", outline="#d9e2ef", width=2
+        )
+        dibujo.rectangle(
+            (x0 + 1, tabla_y + 1, ancho - margen - 1, tabla_y + 58),
+            fill="#173b68"
+        )
+        dibujo.text((x0 + 18, tabla_y + 17), "HORA", fill="#ffffff", font=encabezado)
+        for indice, dia in enumerate(dias):
+            xx = x0 + ancho_hora + indice * ancho_dia
+            dibujo.text((xx + 14, tabla_y + 17), dia.upper(), fill="#ffffff", font=encabezado)
+
+        paleta = ["#dcecff", "#e5f4e9", "#fff0d9", "#f1e7ff", "#ffe5e8", "#dff4f3"]
+        for fila, (inicio, fin) in enumerate(franjas):
+            yy = tabla_y + 58 + fila * alto_fila
+            dibujo.line((x0, yy, ancho - margen, yy), fill="#e4eaf2", width=2)
+            dibujo.text((x0 + 15, yy + 48), f"{inicio}\n{fin}", fill="#34445b", font=texto, spacing=8)
+            for indice, dia in enumerate(dias):
+                xx = x0 + ancho_hora + indice * ancho_dia
+                dibujo.line((xx, yy, xx, yy + alto_fila), fill="#e4eaf2", width=2)
+                clase = next((h for h in clases if
+                    (h.dia_semana, h.hora_inicio, h.hora_fin) == (dia, inicio, fin)), None)
+                if clase:
+                    color = paleta[hash(clase.materia.codigo) % len(paleta)]
+                    dibujo.rounded_rectangle(
+                        (xx + 8, yy + 8, xx + ancho_dia - 8, yy + alto_fila - 8),
+                        radius=12, fill=color
+                    )
+                    lineas = [
+                        clase.materia.codigo,
+                        clase.materia.nombre[:25],
+                        f"{clase.hora_inicio}-{clase.hora_fin}",
+                        f"Aula: {clase.aula.codigo}",
+                        f"Prof.: {clase.profesor.nombre} {clase.profesor.apellido}"[:28],
+                    ]
+                    for n, linea in enumerate(lineas):
+                        dibujo.text((xx + 18, yy + 17 + n * 21), linea,
+                                    fill="#20334d", font=texto if n else encabezado)
+
+        try:
+            imagen.save(destino, format="PNG")
+        except OSError as error:
+            messagebox.showerror("No se pudo guardar", str(error))
+            return
+        messagebox.showinfo("Imagen exportada", f"Horario guardado correctamente en:\n{destino}")
 
     @staticmethod
     def _tabla(parent, columnas, anchos, filas):
