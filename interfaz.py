@@ -915,39 +915,78 @@ class AuloraApp(tk.Tk):
             ("Isabella", "Reyes"), ("Samuel", "Mora"), ("Renata", "Cedeño"),
             ("Adrián", "Zambrano"), ("Julieta", "Bravo"), ("Benjamín", "Delgado"),
         ]
+        # Tres paralelos por semestre: A matutino, B vespertino y C nocturno.
+        # Cada paralelo posee copias independientes de las materias de la malla,
+        # mientras los docentes y las aulas comparten sus agendas reales.
+        self.grupos = []
         self.estudiantes = []
-        for indice, (nombre, apellido) in enumerate(nombres_estudiantes, start=1):
-            nivel = (indice - 1) // 3 + 1
-            estudiante = Estudiante(
-                indice, f"099{indice:07d}", nombre, apellido, nivel
-            )
-            estudiante.asignar_carrera(self.carreras[0])
-            self.estudiantes.append(estudiante)
-
-        # Aulas ficticias de teoría y laboratorio; el generador valida capacidad,
-        # tipo (cuando la materia lo requiere) y disponibilidad antes de asignarlas.
-        self.aulas = [
-            Aula(1, "A-101", "Aula de teoría 101", 40, "Teoría"),
-            Aula(2, "A-102", "Aula de teoría 102", 40, "Teoría"),
-            Aula(3, "A-201", "Aula de teoría 201", 35, "Teoría"),
-            Aula(4, "LAB-01", "Laboratorio 01", 30, "Laboratorio"),
-            Aula(5, "LAB-02", "Laboratorio 02", 30, "Laboratorio"),
-            Aula(6, "LAB-03", "Laboratorio 03", 25, "Laboratorio"),
+        nombres = [
+            ("Sofía", "Vera"), ("Mateo", "Ponce"), ("Valentina", "Loor"),
+            ("Ismael", "Mendoza"), ("Camila", "Reyes"), ("Joaquín", "Mora"),
+            ("Daniela", "Cedeño"), ("Andrés", "Zambrano"), ("Paula", "Bravo"),
+            ("Gabriel", "Delgado"), ("Lucía", "Paz"), ("Martín", "Cevallos"),
+            ("Emilia", "Alcívar"), ("Sebastián", "Molina"), ("Antonella", "Vera"),
         ]
+        id_estudiante = 1
+        id_materia_grupo = 1000
+        for nivel in range(1, 9):
+            materias_base = [m for m in self.materias if m.nivel == nivel]
+            for paralelo in ("A", "B", "C"):
+                estudiantes_grupo = []
+                for numero in range(30):
+                    nombre, apellido = nombres[numero % len(nombres)]
+                    estudiante = Estudiante(
+                        id_estudiante, f"099{id_estudiante:07d}",
+                        nombre, f"{apellido}{numero // len(nombres) + 1}",
+                        nivel, paralelo, GrupoAcademico.JORNADAS[paralelo]
+                    )
+                    estudiante.asignar_carrera(self.carreras[0])
+                    estudiantes_grupo.append(estudiante)
+                    self.estudiantes.append(estudiante)
+                    id_estudiante += 1
 
-        # 40 franjas semanales: lunes a viernes, 07:00 a 15:00.
+                materias_grupo = []
+                for base in materias_base:
+                    copia = Materia(
+                        id_materia_grupo, base.codigo, base.nombre,
+                        base.creditos, base.nivel, base.tipo_aula
+                    )
+                    copia.asignar_profesor(base.profesor)
+                    materias_grupo.append(copia)
+                    id_materia_grupo += 1
+
+                grupo = GrupoAcademico(
+                    self.carreras[0], nivel, paralelo,
+                    estudiantes_grupo, materias_grupo
+                )
+                self.grupos.append(grupo)
+
+        # Aulas de prueba distribuidas entre teoría y laboratorios.
+        self.aulas = []
+        for i in range(1, 13):
+            self.aulas.append(
+                Aula(i, f"A-{100+i}", f"Aula de teoría {100+i}", 40, "Teoría")
+            )
+        for i in range(1, 7):
+            self.aulas.append(
+                Aula(12+i, f"LAB-{i:02d}", f"Laboratorio {i:02d}", 35, "Laboratorio")
+            )
+
+        # Franjas base: lunes a sábado, con jornadas matutina, vespertina y nocturna.
         franjas_dia = [
-            ("07:00", "08:00"), ("08:00", "09:00"),
-            ("09:00", "10:00"), ("10:00", "11:00"),
-            ("11:00", "12:00"), ("12:00", "13:00"),
-            ("13:00", "14:00"), ("14:00", "15:00"),
+            ("07:00", "08:00"), ("08:00", "09:00"), ("09:00", "10:00"),
+            ("10:00", "11:00"), ("11:00", "12:00"),
+            ("13:00", "14:00"), ("14:00", "15:00"), ("15:00", "16:00"),
+            ("16:00", "17:00"), ("17:00", "18:00"),
+            ("18:00", "19:00"), ("19:00", "20:00"),
+            ("20:00", "21:00"), ("21:00", "22:00"),
         ]
         self.horarios = [
             self.fabrica.crear(
                 indice + 1, DIAS[indice // len(franjas_dia)],
                 *franjas_dia[indice % len(franjas_dia)]
             )
-            for indice in range(5 * len(franjas_dia))
+            for indice in range(6 * len(franjas_dia))
         ]
 
         self.historial = []
@@ -955,7 +994,7 @@ class AuloraApp(tk.Tk):
         self._refrescar_todo()
         self._registrar_cambio(
             "Carga de demostración", "Malla TI 2024",
-            "8 semestres, 45 asignaturas, 24 estudiantes, 15 docentes, "
+            "8 semestres, 45 asignaturas, 24 paralelos, 720 estudiantes, "
             "6 aulas y 40 franjas semanales",
             AuloraApp, "_cargar_datos_demo",
             "Datos de prueba basados en la malla curricular TI 2024; "
