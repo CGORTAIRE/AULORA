@@ -249,6 +249,30 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
             self.assertIn(materia, estudiante.materias)
             self.assertEqual(len(estudiante.consultar_horario()), 2)
 
+    def test_generacion_de_nivel_completa_matriculas_parciales(self):
+        sistema = SistemaAulora()
+        carrera = Carrera(12, "TI", "Tecnologías", "Facultad")
+        materia = Materia(12, "POO", "Programación", 1, 1)
+        materia.asignar_profesor(self.profesor)
+        carrera.agregar_materia(materia)
+        estudiantes = [
+            Estudiante(i, f"20{i}", "Estudiante", str(i), 1)
+            for i in (1, 2, 3)
+        ]
+        for estudiante in estudiantes:
+            estudiante.asignar_carrera(carrera)
+        franja = Horario(13, "Jueves", "08:00", "09:00")
+        self.assertTrue(sistema.asignar_horario(franja, materia, self.profesor, self.aula))
+        self.assertTrue(estudiantes[0].asignar_materia(materia))
+
+        resultado = sistema.generar_horario_nivel(
+            carrera, 1, estudiantes, [materia], [franja], [self.aula]
+        )
+
+        self.assertEqual(resultado["pendientes"], [])
+        self.assertTrue(all(materia in e.materias for e in estudiantes))
+        self.assertEqual(len(resultado["asignados"]), 1)
+
     def test_generacion_de_nivel_respeta_capacidad_del_aula(self):
         sistema = SistemaAulora()
         carrera = Carrera(11, "TI", "Tecnologías", "Facultad")
