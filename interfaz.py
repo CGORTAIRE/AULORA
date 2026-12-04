@@ -13,7 +13,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
 
-from modelos import Aula, Carrera, Estudiante, Horario, Materia, Profesor
+from modelos import Aula, Carrera, Estudiante, Horario, Materia, Profesor, GrupoAcademico
 from modelos.horario import DIAS
 from servicios import FabricaHorarios, SistemaAulora
 
@@ -49,6 +49,7 @@ class AuloraApp(tk.Tk):
 
         self.carreras, self.materias = [], []
         self.profesores, self.aulas, self.estudiantes, self.horarios = [], [], [], []
+        self.grupos = []
         self.historial = []
         self.fabrica = FabricaHorarios()
         self.sistema = SistemaAulora()
@@ -75,7 +76,7 @@ class AuloraApp(tk.Tk):
                 with DATA.open("rb") as archivo:
                     datos = pickle.load(archivo)
                 for nombre in ("carreras", "materias", "profesores", "aulas",
-                               "estudiantes", "horarios", "historial"):
+                               "estudiantes", "horarios", "historial", "grupos"):
                     setattr(self, nombre, datos.get(nombre, []))
             except Exception:
                 messagebox.showwarning("Datos", "No se pudieron cargar los datos guardados. Se iniciará vacío.")
@@ -739,9 +740,9 @@ class AuloraApp(tk.Tk):
             "y elige el aula compatible de menor capacidad que pueda recibir al grupo. "
             "No necesitas seleccionar un aula para cada clase."
         )
-        self.cmb_estudiante = self._combo(grupo, "Estudiante de referencia")
+        self.cmb_grupo = self._combo(grupo, "Semestre · paralelo · jornada")
         tk.Button(
-            grupo, text="GENERAR HORARIO DEL GRUPO",
+            grupo, text="GENERAR HORARIO DEL PARALELO",
             command=self._generar_horario_automatico,
             bg="#1f5b91", fg="white", activebackground="#17466f",
             activeforeground="white", relief="flat", padx=16, pady=10,
@@ -1439,85 +1440,64 @@ class AuloraApp(tk.Tk):
         self._ver_horario()
 
     def _generar_horario_automatico(self):
-        """Genera una agenda común para todos los estudiantes de la carrera y nivel."""
-        estudiante = self._objeto_combo(
-            self.cmb_estudiante, self.estudiantes,
-            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        """Genera el horario del paralelo seleccionado, no de un estudiante."""
+        grupo = next(
+            (g for g in self.grupos if g.nombre == self.cmb_grupo.get()), None
         )
-        if estudiante is None:
-            messagebox.showwarning("Falta estudiante", "Selecciona un estudiante del nivel que deseas organizar.")
-            return
-        if estudiante.carrera is None:
-            messagebox.showwarning(
-                "Falta carrera",
-                "Primero inscribe al estudiante en una carrera para identificar su grupo."
-            )
-            return
-        grupo = [
-            e for e in self.estudiantes
-            if e.carrera is estudiante.carrera and e.nivel == estudiante.nivel
-        ]
-        materias = [
-            m for m in self.materias
-            if m.nivel == estudiante.nivel and m in estudiante.carrera.consultar_materias()
-        ]
-        if not grupo or not materias:
-            messagebox.showinfo(
-                "Sin datos para generar",
-                "No hay estudiantes o materias vinculadas a esa carrera y nivel."
-            )
+        if grupo is None:
+            messagebox.showwarning("Falta grupo", "Selecciona semestre y paralelo.")
             return
 
-        resultado = self.sistema.generar_horario_nivel(
-            estudiante.carrera, estudiante.nivel, self.estudiantes,
-            self.materias, self.horarios, self.aulas
-        )
+        ventanas = {
+            "Matutina": ("07:00", "12:00"),
+            "Vespertina": ("13:00", "18:00"),
+            "Nocturna": ("18:00", "22:00"),
+        }
+        inicio_jornada, fin_jornada = ventanas[grupo.jornada]
+        franjas = []
+        for base in self.horarios:
+            if inicio_jornada <= base.hora_inicio and base.hora_fin <= fin_jornada:
+                franjas.append(self.fabrica.crear(
+                    100000 + grupo.nivel * 10000 + ord(grupo.paralelo) * 100
+                    + len(franjas) + 1,
+                    base.dia_semana, base.hora_inicio, base.hora_fin
+                ))
+
+        resultado = self.sistema.generar_horario_grupo(grupo, franjas, self.aulas)
         for materia, horario, aula in resultado["asignados"]:
             self._registrar_cambio(
-                "Generación automática", "Horario",
-                f"{materia.nombre} | {horario} | {aula.nombre}",
-                SistemaAulora, "generar_horario_nivel",
-                f"Horario común para {len(resultado['estudiantes'])} estudiantes "
-                f"de {estudiante.carrera.nombre}, nivel {estudiante.nivel}"
+                "Generación por paralelo", "Horario",
+                f"{grupo.nombre} | {materia.nombre} | {horario} | {aula.nombre}",
+                SistemaAulora, "generar_horario_grupo",
+                f"Horario grupal para {len(grupo.estudiantes)} estudiantes"
             )
-
-        self._refrescar("Horarios")
-        self._refrescar_relaciones()
         self._refrescar_inicio()
-
-        asignados = len(resultado["asignados"])
-        pendientes = len(resultado["pendientes"])
         detalle = "\n".join(
             f"- {materia.nombre if materia else 'Grupo'}: {motivo}"
             for materia, motivo in resultado["pendientes"]
         )
-        detalle_aulas = sorted({
+        aulas = sorted({
             f"{franja.aula.codigo} - {franja.aula.nombre}"
-            for materia, franja, aula in resultado["asignados"]
-            if franja.aula is not None
+            for _, franja, _ in resultado["asignados"] if franja.aula
         })
-        detalle_docentes = sorted({
+        docentes = sorted({
             f"{materia.nombre}: {materia.profesor.nombre} {materia.profesor.apellido}"
-            for materia, franja, aula in resultado["asignados"]
-            if materia.profesor is not None
+            for materia, _, _ in resultado["asignados"] if materia.profesor
         })
         mensaje = (
-            f"Grupo: {estudiante.carrera.nombre} · Nivel {estudiante.nivel}\n"
-            f"Estudiantes incluidos: {len(resultado['estudiantes'])}\n"
-            f"Franjas de clase generadas: {asignados}\n"
-            f"Materias pendientes: {pendientes}"
+            f"Grupo: {grupo.nombre}\n"
+            f"Jornada: {grupo.jornada}\n"
+            f"Estudiantes: {len(grupo.estudiantes)}\n"
+            f"Franjas asignadas: {len(resultado['asignados'])}\n"
+            f"Materias pendientes: {len(resultado['pendientes'])}"
         )
-        if detalle_aulas:
-            mensaje += "\n\nAulas asignadas automáticamente:\n" + "\n".join(detalle_aulas)
-        if detalle_docentes:
-            mensaje += "\n\nDocentes responsables:\n" + "\n".join(detalle_docentes)
+        if aulas:
+            mensaje += "\n\nAulas seleccionadas:\n" + "\n".join(aulas)
+        if docentes:
+            mensaje += "\n\nDocentes responsables:\n" + "\n".join(docentes)
         if detalle:
-            mensaje += f"\n\nRevisar:\n{detalle}"
-        messagebox.showinfo("Resultado de generación automática", mensaje)
-        self.cmb_estudiante.set(
-            f"{estudiante.cedula} - {estudiante.nombre} {estudiante.apellido}"
-        )
-        self._ver_horario()
+            mensaje += "\n\nPendientes:\n" + detalle
+        messagebox.showinfo("Resultado de generación", mensaje)
 
     def _crear_historial(self):
         frame = self.paginas["Historial"]
