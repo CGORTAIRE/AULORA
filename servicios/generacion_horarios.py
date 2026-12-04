@@ -51,6 +51,16 @@ class ServicioGeneracionHorarios:
             if not faltantes:
                 continue
 
+            # La capacidad debe alcanzar para el grupo completo, incluso
+            # cuando las franjas de esa materia ya estaban creadas.
+            if materia.horarios and any(
+                franja.aula is None
+                or not franja.aula.tiene_capacidad_para(len(materia.estudiantes) + len(faltantes))
+                for franja in materia.horarios
+            ):
+                pendientes.append((materia, "El aula no tiene capacidad para todo el grupo"))
+                continue
+
             # Primero valida a todos los estudiantes que todavía no están inscritos.
             conflicto = next(
                 (motivo for estudiante in faltantes
