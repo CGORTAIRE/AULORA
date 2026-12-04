@@ -11,7 +11,7 @@ import inspect
 import pickle
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import messagebox, ttk
 
 from modelos import Aula, Carrera, Estudiante, Horario, Materia, Profesor
 from modelos.horario import DIAS
@@ -169,7 +169,7 @@ class AuloraApp(tk.Tk):
         if funcion is None:
             funcion = clase.__init__
         try:
-            inicio, codigo = inspect.getsourcelines(funcion)
+            codigo, inicio = inspect.getsourcelines(funcion)
             return f"Líneas {inicio}-{inicio + len(codigo) - 1}"
         except (OSError, TypeError):
             return "Líneas no disponibles"
@@ -524,156 +524,118 @@ class AuloraApp(tk.Tk):
             f"{d} {i}-{f}" for d, i, f in profesor.disponibilidad))
 
     def _ver_horario(self):
-        """Muestra el horario semanal del estudiante en cuadrícula y en detalle."""
-        estudiante = self._objeto_combo(self.cmb_estudiante, self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
+        """Muestra el horario semanal del estudiante directamente en Tkinter."""
+        estudiante = self._objeto_combo(
+            self.cmb_estudiante, self.estudiantes,
+            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        )
         if estudiante is None:
-            messagebox.showwarning("Falta estudiante", "Selecciona un estudiante."); return
+            messagebox.showwarning("Falta estudiante", "Selecciona un estudiante.")
+            return
+
         ventana = tk.Toplevel(self)
         ventana.title(f"Horario de {estudiante.nombre} {estudiante.apellido}")
-        clases = sorted(estudiante.consultar_horario(),
-                        key=lambda h: (DIAS.index(h.dia_semana), h.hora_inicio))
+        ventana.geometry("1120x680")
+        ventana.minsize(850, 520)
 
-        # Cuadrícula: una fila por franja horaria y una columna por día.
+        cabecera = ttk.Frame(ventana, padding=(14, 12))
+        cabecera.pack(fill="x")
+        ttk.Label(
+            cabecera, text="HORARIO ACADÉMICO SEMANAL",
+            font=("Segoe UI", 16, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            cabecera,
+            text=f"Estudiante: {estudiante.nombre} {estudiante.apellido}   ·   Nivel: {estudiante.nivel}",
+            font=("Segoe UI", 10)
+        ).pack(anchor="w", pady=(4, 0))
+
+        clases = sorted(
+            estudiante.consultar_horario(),
+            key=lambda h: (DIAS.index(h.dia_semana), h.hora_inicio)
+        )
         dias = list(DIAS[:5])
         if any(h.dia_semana == DIAS[5] for h in clases):
             dias.append(DIAS[5])
-        columnas = ["Hora"] + dias
-        cuadricula = self._tabla(ventana, columnas, [100] + [150] * len(dias), 8)
-        for inicio, fin in sorted({(h.hora_inicio, h.hora_fin) for h in clases}):
-            fila = [f"{inicio}-{fin}"]
+
+        ttk.Label(
+            ventana, text="Distribución de clases por día y franja",
+            font=("Segoe UI", 11, "bold")
+        ).pack(anchor="w", padx=14, pady=(4, 6))
+
+        contenedor = ttk.Frame(ventana, padding=(14, 0))
+        contenedor.pack(fill="both", expand=True)
+        estilo = ttk.Style(ventana)
+        estilo.configure("Horario.Treeview", rowheight=76, font=("Segoe UI", 9))
+        estilo.configure("Horario.Treeview.Heading", font=("Segoe UI", 9, "bold"))
+        columnas = ("Hora", *dias)
+        cuadricula = ttk.Treeview(
+            contenedor, columns=columnas, show="headings",
+            height=8, style="Horario.Treeview"
+        )
+        cuadricula.heading("Hora", text="HORA")
+        cuadricula.column("Hora", width=105, minwidth=90, anchor="center")
+        for dia in dias:
+            cuadricula.heading(dia, text=dia.upper())
+            cuadricula.column(dia, width=175, minwidth=130, anchor="center")
+        barra_y = ttk.Scrollbar(contenedor, orient="vertical", command=cuadricula.yview)
+        barra_x = ttk.Scrollbar(contenedor, orient="horizontal", command=cuadricula.xview)
+        cuadricula.configure(yscrollcommand=barra_y.set, xscrollcommand=barra_x.set)
+        cuadricula.grid(row=0, column=0, sticky="nsew")
+        barra_y.grid(row=0, column=1, sticky="ns")
+        barra_x.grid(row=1, column=0, sticky="ew")
+        contenedor.rowconfigure(0, weight=1)
+        contenedor.columnconfigure(0, weight=1)
+
+        franjas = sorted({(h.hora_inicio, h.hora_fin) for h in clases})
+        for inicio, fin in franjas:
+            fila = [f"{inicio} - {fin}"]
             for dia in dias:
-                fila.append(next(
-                    (f"{h.materia.codigo} · {h.aula.codigo}" for h in clases
-                     if (h.dia_semana, h.hora_inicio, h.hora_fin) == (dia, inicio, fin)),
-                    ""))
+                clase = next(
+                    (h for h in clases if
+                     (h.dia_semana, h.hora_inicio, h.hora_fin) == (dia, inicio, fin)),
+                    None
+                )
+                if clase:
+                    contenido = (
+                        f"{clase.materia.codigo} · {clase.materia.nombre}\\n"
+                        f"Profesor: {clase.profesor.nombre} {clase.profesor.apellido}\\n"
+                        f"Aula: {clase.aula.codigo}"
+                    )
+                else:
+                    contenido = "—"
+                fila.append(contenido)
             cuadricula.insert("", "end", values=fila)
 
-        # Detalle: materia, profesor, aula, día y hora.
-        detalle = self._tabla(ventana, ("Día", "Hora", "Materia", "Profesor", "Aula"),
-                              (100, 110, 270, 180, 150), 12)
+        if not clases:
+            ttk.Label(
+                ventana, text="Este estudiante todavía no tiene clases asignadas.",
+                foreground="#667085"
+            ).pack(anchor="w", padx=14, pady=10)
+
+        ttk.Label(
+            ventana, text="Detalle de asignaciones",
+            font=("Segoe UI", 11, "bold")
+        ).pack(anchor="w", padx=14, pady=(12, 4))
+        detalle_frame = ttk.Frame(ventana, padding=(14, 0, 14, 12))
+        detalle_frame.pack(fill="both", expand=True)
+        detalle = self._tabla(
+            detalle_frame, ("Día", "Hora", "Materia", "Profesor", "Aula"),
+            (100, 110, 270, 210, 150), 5
+        )
         for h in clases:
             detalle.insert("", "end", values=(
-                h.dia_semana, f"{h.hora_inicio}-{h.hora_fin}", h.materia.nombre,
-                f"{h.profesor.nombre} {h.profesor.apellido}", h.aula.nombre))
+                h.dia_semana, f"{h.hora_inicio}-{h.hora_fin}",
+                h.materia.nombre,
+                f"{h.profesor.nombre} {h.profesor.apellido}",
+                h.aula.nombre
+            ))
         for materia in estudiante.materias:
             if not materia.horarios:
-                detalle.insert("", "end", values=("Pendiente", "-", materia.nombre, "-", "-"))
-
-        acciones = ttk.Frame(ventana, padding=12)
-        acciones.pack(fill="x")
-        ttk.Button(
-            acciones, text="Exportar horario como imagen PNG",
-            command=lambda: self._exportar_horario_png(estudiante, clases)
-        ).pack(side="right")
-
-    def _exportar_horario_png(self, estudiante, clases):
-        """Exporta una vista semanal del horario a una imagen PNG."""
-        try:
-            from PIL import Image, ImageDraw, ImageFont
-        except ImportError:
-            messagebox.showerror(
-                "Falta una dependencia",
-                "Para exportar imágenes instala Pillow con: pip install -r requirements.txt"
-            )
-            return
-
-        destino = filedialog.asksaveasfilename(
-            parent=self, title="Guardar horario como imagen",
-            defaultextension=".png",
-            filetypes=[("Imagen PNG", "*.png")],
-            initialfile=f"Horario_{estudiante.nombre}_{estudiante.apellido}.png"
-        )
-        if not destino:
-            return
-
-        dias = list(DIAS[:5])
-        if any(h.dia_semana == DIAS[5] for h in clases):
-            dias.append(DIAS[5])
-        franjas = sorted({(h.hora_inicio, h.hora_fin) for h in clases})
-        if not franjas:
-            messagebox.showinfo("Horario vacío", "El estudiante todavía no tiene clases asignadas.")
-            return
-
-        ancho_hora, ancho_dia = 150, 245
-        alto_cabecera, alto_fila = 150, 132
-        margen = 50
-        ancho = margen * 2 + ancho_hora + ancho_dia * len(dias)
-        alto = margen * 2 + alto_cabecera + alto_fila * len(franjas)
-        imagen = Image.new("RGB", (ancho, alto), "#f4f7fb")
-        dibujo = ImageDraw.Draw(imagen)
-
-        fuentes = [
-            "C:/Windows/Fonts/arial.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        ]
-        fuentes_bold = [
-            "C:/Windows/Fonts/arialbd.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        ]
-        def fuente(tamano, negrita=False):
-            for ruta in (fuentes_bold if negrita else fuentes):
-                try:
-                    return ImageFont.truetype(ruta, tamano)
-                except OSError:
-                    pass
-            return ImageFont.load_default()
-
-        titulo, subtitulo = fuente(34, True), fuente(20)
-        encabezado, texto = fuente(18, True), fuente(16)
-        x0, y0 = margen, margen
-        dibujo.text((x0, y0), "AULORA · HORARIO ACADÉMICO", fill="#15345b", font=titulo)
-        dibujo.text(
-            (x0, y0 + 52),
-            f"Estudiante: {estudiante.nombre} {estudiante.apellido}   |   Nivel: {estudiante.nivel}",
-            fill="#52627a", font=subtitulo
-        )
-        tabla_y = y0 + 105
-        dibujo.rounded_rectangle(
-            (x0, tabla_y, ancho - margen, alto - margen),
-            radius=18, fill="#ffffff", outline="#d9e2ef", width=2
-        )
-        dibujo.rectangle(
-            (x0 + 1, tabla_y + 1, ancho - margen - 1, tabla_y + 58),
-            fill="#173b68"
-        )
-        dibujo.text((x0 + 18, tabla_y + 17), "HORA", fill="#ffffff", font=encabezado)
-        for indice, dia in enumerate(dias):
-            xx = x0 + ancho_hora + indice * ancho_dia
-            dibujo.text((xx + 14, tabla_y + 17), dia.upper(), fill="#ffffff", font=encabezado)
-
-        paleta = ["#dcecff", "#e5f4e9", "#fff0d9", "#f1e7ff", "#ffe5e8", "#dff4f3"]
-        for fila, (inicio, fin) in enumerate(franjas):
-            yy = tabla_y + 58 + fila * alto_fila
-            dibujo.line((x0, yy, ancho - margen, yy), fill="#e4eaf2", width=2)
-            dibujo.text((x0 + 15, yy + 48), f"{inicio}\n{fin}", fill="#34445b", font=texto, spacing=8)
-            for indice, dia in enumerate(dias):
-                xx = x0 + ancho_hora + indice * ancho_dia
-                dibujo.line((xx, yy, xx, yy + alto_fila), fill="#e4eaf2", width=2)
-                clase = next((h for h in clases if
-                    (h.dia_semana, h.hora_inicio, h.hora_fin) == (dia, inicio, fin)), None)
-                if clase:
-                    color = paleta[hash(clase.materia.codigo) % len(paleta)]
-                    dibujo.rounded_rectangle(
-                        (xx + 8, yy + 8, xx + ancho_dia - 8, yy + alto_fila - 8),
-                        radius=12, fill=color
-                    )
-                    lineas = [
-                        clase.materia.codigo,
-                        clase.materia.nombre[:25],
-                        f"{clase.hora_inicio}-{clase.hora_fin}",
-                        f"Aula: {clase.aula.codigo}",
-                        f"Prof.: {clase.profesor.nombre} {clase.profesor.apellido}"[:28],
-                    ]
-                    for n, linea in enumerate(lineas):
-                        dibujo.text((xx + 18, yy + 17 + n * 21), linea,
-                                    fill="#20334d", font=texto if n else encabezado)
-
-        try:
-            imagen.save(destino, format="PNG")
-        except OSError as error:
-            messagebox.showerror("No se pudo guardar", str(error))
-            return
-        messagebox.showinfo("Imagen exportada", f"Horario guardado correctamente en:\n{destino}")
+                detalle.insert(
+                    "", "end",
+                    values=("Pendiente", "-", materia.nombre, "-", "-")
+                )
 
     @staticmethod
     def _tabla(parent, columnas, anchos, filas):
