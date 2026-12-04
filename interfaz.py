@@ -633,7 +633,13 @@ class AuloraApp(tk.Tk):
             "Puedes elegir varias con Ctrl o Shift."
         )
         self.cmb_carrera = self._combo(relacion, "Carrera")
-        ttk.Label(relacion, text="Materias de la carrera:").pack(anchor="w", pady=(7, 3))
+        ttk.Label(relacion, text="Semestre:").pack(anchor="w", pady=(7, 3))
+        self.cmb_nivel_carrera = ttk.Combobox(relacion, state="readonly", width=12,
+            values=[f"{n}° semestre" for n in range(1, 9)])
+        self.cmb_nivel_carrera.set("1° semestre")
+        self.cmb_nivel_carrera.pack(anchor="w")
+        self.cmb_nivel_carrera.bind("<<ComboboxSelected>>", self._filtrar_materias_carrera)
+        ttk.Label(relacion, text="Materias del semestre seleccionado:").pack(anchor="w", pady=(7, 3))
         lista_frame_carrera = ttk.Frame(relacion)
         lista_frame_carrera.pack(fill="x")
         self.lista_materias_carrera = tk.Listbox(
@@ -671,9 +677,13 @@ class AuloraApp(tk.Tk):
             "Selecciona un profesor una sola vez y marca todas las materias que impartirá."
         )
         self.cmb_profesor = self._combo(docentes, "Profesor")
-        ttk.Label(
-            docentes, text="Materias (puedes seleccionar varias con Ctrl o Shift):"
-        ).pack(anchor="w", pady=(7, 3))
+        ttk.Label(docentes, text="Semestre:").pack(anchor="w", pady=(7, 3))
+        self.cmb_nivel_prof = ttk.Combobox(docentes, state="readonly", width=12,
+            values=[f"{n}° semestre" for n in range(1, 9)])
+        self.cmb_nivel_prof.set("1° semestre")
+        self.cmb_nivel_prof.pack(anchor="w")
+        self.cmb_nivel_prof.bind("<<ComboboxSelected>>", self._filtrar_materias_prof)
+        ttk.Label(docentes, text="Materias del semestre (Ctrl o Shift para varias):").pack(anchor="w", pady=(7, 3))
         lista_frame = ttk.Frame(docentes)
         lista_frame.pack(fill="x")
         self.lista_materias_prof = tk.Listbox(
@@ -1109,6 +1119,20 @@ class AuloraApp(tk.Tk):
         if hasattr(self, "relaciones_info"):
             self.relaciones_info.config(text=f"Carreras: {len(self.carreras)}   Materias: {len(self.materias)}   Profesores: {len(self.profesores)}   Aulas: {len(self.aulas)}   Estudiantes: {len(self.estudiantes)}   Horarios: {len(self.horarios)}")
 
+    def _materias_del_semestre(self, combo):
+        """Devuelve las materias del semestre elegido."""
+        nivel = int(combo.get().split("°")[0]) if combo.get() else 1
+        return [materia for materia in self.materias if materia.nivel == nivel]
+
+    def _filtrar_materias_carrera(self, _evento=None):
+        self.lista_materias_carrera.delete(0, "end")
+        for materia in self._materias_del_semestre(self.cmb_nivel_carrera):
+            self.lista_materias_carrera.insert("end", f"{materia.codigo} - {materia.nombre}")
+
+    def _filtrar_materias_prof(self, _evento=None):
+        self.lista_materias_prof.delete(0, "end")
+        for materia in self._materias_del_semestre(self.cmb_nivel_prof):
+            self.lista_materias_prof.insert("end", f"{materia.codigo} - {materia.nombre}")
     def _vincular_materias_seleccionadas(self):
         """Vincula varias materias a una carrera en una sola operación."""
         carrera = self._objeto_combo(
@@ -1123,7 +1147,8 @@ class AuloraApp(tk.Tk):
             )
             return
 
-        materias = [self.materias[i] for i in indices]
+        materias_semestre = self._materias_del_semestre(self.cmb_nivel_carrera)
+        materias = [materias_semestre[i] for i in indices]
         nuevas = [
             materia for materia in materias
             if materia not in carrera.consultar_materias()
@@ -1423,7 +1448,8 @@ class AuloraApp(tk.Tk):
             )
             return
 
-        materias = [self.materias[i] for i in indices]
+        materias_semestre = self._materias_del_semestre(self.cmb_nivel_prof)
+        materias = [materias_semestre[i] for i in indices]
         bloqueadas = [
             m.nombre for m in materias
             if m.horarios and m.profesor is not profesor
