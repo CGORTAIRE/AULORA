@@ -571,7 +571,7 @@ class AuloraApp(tk.Tk):
         columnas = ("Hora", *dias)
         cuadricula = ttk.Treeview(
             contenedor, columns=columnas, show="headings",
-            height=8, style="Horario.Treeview"
+            height=5, style="Horario.Treeview"
         )
         cuadricula.heading("Hora", text="HORA")
         cuadricula.column("Hora", width=105, minwidth=90, anchor="center")
