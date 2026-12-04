@@ -24,7 +24,7 @@ La ventana permite registrar, editar y eliminar carreras, materias, profesores, 
 - No se asigna ni se matricula si se supera la capacidad del aula.
 - Un estudiante inscrito en una carrera solo se matricula en materias de esa carrera.
 - Un profesor con franjas de disponibilidad marcadas solo recibe clases dentro de ellas.
-- **Consultar horario del estudiante** muestra día, hora, materia, profesor y aula.
+- **Consultar horario del estudiante** muestra directamente en Tkinter una cuadrícula semanal con materia, profesor y aula en cada franja, además de una tabla detallada de asignaciones.
 
 ## Asignación automática
 - **Matricular (asigna horario)** asigna franja y aula si la materia aún no tiene clase, y muestra el horario.
