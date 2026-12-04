@@ -683,11 +683,17 @@ class AuloraApp(tk.Tk):
         tk.Label(
             generar,
             text=("Selecciona un estudiante para identificar su carrera y nivel. "
-                  "AULORA intentará organizar un horario común para todo ese grupo."),
+                  "AULORA organiza un horario común para el grupo y asigna automáticamente "
+                  "las aulas disponibles que cumplan el tipo y la capacidad requeridos."),
             foreground="#667085", wraplength=800, justify="left"
         ).pack(anchor="w", pady=(0, 12))
 
-        grupo = seccion(generar, "Opción recomendada", "Genera las franjas de clase para todos los estudiantes de la misma carrera y nivel.")
+        grupo = seccion(
+            generar, "Generación automática del grupo",
+            "AULORA utiliza el profesor responsable de cada materia, busca franjas libres "
+            "y elige el aula compatible de menor capacidad que pueda recibir al grupo. "
+            "No necesitas seleccionar un aula para cada clase."
+        )
         self.cmb_estudiante = self._combo(grupo, "Estudiante de referencia")
         tk.Button(
             grupo, text="GENERAR HORARIO DEL GRUPO",
@@ -1253,12 +1259,26 @@ class AuloraApp(tk.Tk):
             f"- {materia.nombre if materia else 'Grupo'}: {motivo}"
             for materia, motivo in resultado["pendientes"]
         )
+        detalle_aulas = sorted({
+            f"{franja.aula.codigo} - {franja.aula.nombre}"
+            for materia, franja, aula in resultado["asignados"]
+            if franja.aula is not None
+        })
+        detalle_docentes = sorted({
+            f"{materia.nombre}: {materia.profesor.nombre} {materia.profesor.apellido}"
+            for materia, franja, aula in resultado["asignados"]
+            if materia.profesor is not None
+        })
         mensaje = (
             f"Grupo: {estudiante.carrera.nombre} · Nivel {estudiante.nivel}\n"
             f"Estudiantes incluidos: {len(resultado['estudiantes'])}\n"
             f"Franjas de clase generadas: {asignados}\n"
             f"Materias pendientes: {pendientes}"
         )
+        if detalle_aulas:
+            mensaje += "\\n\\nAulas asignadas automáticamente:\\n" + "\\n".join(detalle_aulas)
+        if detalle_docentes:
+            mensaje += "\\n\\nDocentes responsables:\\n" + "\\n".join(detalle_docentes)
         if detalle:
             mensaje += f"\n\nRevisar:\n{detalle}"
         messagebox.showinfo("Resultado de generación automática", mensaje)
