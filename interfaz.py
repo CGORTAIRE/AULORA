@@ -626,11 +626,32 @@ class AuloraApp(tk.Tk):
             foreground="#667085"
         ).pack(anchor="w", pady=(0, 8))
 
-        relacion = seccion(preparar, "A. Carrera y materias", "Indica qué materias pertenecen a cada carrera.")
+        relacion = seccion(
+            preparar, "A. Carrera y materias",
+            "Selecciona una carrera y marca todas las materias que pertenecen a ella. "
+            "Puedes elegir varias con Ctrl o Shift."
+        )
         self.cmb_carrera = self._combo(relacion, "Carrera")
-        self.cmb_materia = self._combo(relacion, "Materia")
-        ttk.Button(relacion, text="Vincular materia con carrera",
-                   command=self._vincular_materia).pack(anchor="w", pady=(5, 0))
+        ttk.Label(relacion, text="Materias de la carrera:").pack(anchor="w", pady=(7, 3))
+        lista_frame_carrera = ttk.Frame(relacion)
+        lista_frame_carrera.pack(fill="x")
+        self.lista_materias_carrera = tk.Listbox(
+            lista_frame_carrera, selectmode=tk.EXTENDED, height=7,
+            exportselection=False, font=("Segoe UI", 9)
+        )
+        barra_lista_carrera = ttk.Scrollbar(
+            lista_frame_carrera, orient="vertical",
+            command=self.lista_materias_carrera.yview
+        )
+        self.lista_materias_carrera.configure(
+            yscrollcommand=barra_lista_carrera.set
+        )
+        self.lista_materias_carrera.pack(side="left", fill="x", expand=True)
+        barra_lista_carrera.pack(side="right", fill="y")
+        ttk.Button(
+            relacion, text="Vincular materias seleccionadas a la carrera",
+            command=self._vincular_materias_seleccionadas
+        ).pack(anchor="w", pady=(7, 0))
 
         inscripcion = seccion(
             preparar, "B. Inscripción grupal",
@@ -853,7 +874,17 @@ class AuloraApp(tk.Tk):
             if hasattr(self, combo):
                 getattr(self, combo)["values"] = [formato(o) for o in lista]
         llenar("cmb_carrera", self.carreras, lambda o: f"{o.codigo} - {o.nombre}")
-        llenar("cmb_materia", self.materias, lambda o: f"{o.codigo} - {o.nombre}")
+        if hasattr(self, "lista_materias_carrera"):
+            seleccionadas = {
+                self.lista_materias_carrera.get(i)
+                for i in self.lista_materias_carrera.curselection()
+            }
+            self.lista_materias_carrera.delete(0, "end")
+            for materia in self.materias:
+                etiqueta = f"{materia.codigo} - {materia.nombre}"
+                self.lista_materias_carrera.insert("end", etiqueta)
+                if etiqueta in seleccionadas:
+                    self.lista_materias_carrera.selection_set("end")
         llenar("cmb_profesor", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
         if hasattr(self, "lista_materias_prof"):
             seleccionadas = {
@@ -879,13 +910,51 @@ class AuloraApp(tk.Tk):
         if hasattr(self, "relaciones_info"):
             self.relaciones_info.config(text=f"Carreras: {len(self.carreras)}   Materias: {len(self.materias)}   Profesores: {len(self.profesores)}   Aulas: {len(self.aulas)}   Estudiantes: {len(self.estudiantes)}   Horarios: {len(self.horarios)}")
 
-    def _vincular_materia(self):
-        carrera = self._objeto_combo(self.cmb_carrera, self.carreras, lambda o: f"{o.codigo} - {o.nombre}")
-        materia = self._objeto_combo(self.cmb_materia, self.materias, lambda o: f"{o.codigo} - {o.nombre}")
-        if not carrera or not materia:
-            messagebox.showwarning("Faltan datos", "Selecciona una carrera y una materia."); return
-        carrera.agregar_materia(materia)
-        self._registrar_cambio("Vinculación", "Carrera-Materia", f"{carrera.nombre} ← {materia.nombre}", Carrera, "agregar_materia", "Se agregó una materia a una carrera")
+    def _vincular_materias_seleccionadas(self):
+        """Vincula varias materias a una carrera en una sola operación."""
+        carrera = self._objeto_combo(
+            self.cmb_carrera, self.carreras,
+            lambda o: f"{o.codigo} - {o.nombre}"
+        )
+        indices = self.lista_materias_carrera.curselection()
+        if carrera is None or not indices:
+            messagebox.showwarning(
+                "Faltan datos",
+                "Selecciona una carrera y al menos una materia."
+            )
+            return
+
+        materias = [self.materias[i] for i in indices]
+        nuevas = [
+            materia for materia in materias
+            if materia not in carrera.consultar_materias()
+        ]
+        if not nuevas:
+            messagebox.showinfo(
+                "Sin cambios", "Las materias seleccionadas ya pertenecen a esa carrera."
+            )
+            return
+
+        if not messagebox.askyesno(
+            "Confirmar vinculación",
+            f"¿Vincular {len(nuevas)} materias a {carrera.nombre}?"
+        ):
+            return
+
+        for materia in nuevas:
+            carrera.agregar_materia(materia)
+
+        nombres = ", ".join(materia.nombre for materia in nuevas)
+        self._registrar_cambio(
+            "Vinculación grupal", "Carrera-Materias",
+            f"{carrera.nombre}: {nombres}",
+            Carrera, "agregar_materia",
+            f"Se vincularon {len(nuevas)} materias a la carrera"
+        )
+        messagebox.showinfo(
+            "Vinculación completada",
+            f"Se vincularon {len(nuevas)} materias a {carrera.nombre}."
+        )
 
     @staticmethod
     def _franja(horario):
