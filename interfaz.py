@@ -23,7 +23,7 @@ DATA = BASE / "data" / "aulora_v2.pkl"
 CAMPOS = {
     "Carreras": ("id_carrera", "codigo", "nombre", "facultad"),
     "Materias": ("id_materia", "codigo", "nombre", "creditos", "nivel", "tipo_aula"),
-    "Profesores": ("id_profesor", "cedula", "nombre", "apellido"),
+    "Profesores": ("id_profesor", "cedula", "nombre", "apellido", "especialidad"),
     "Aulas": ("id_aula", "codigo", "nombre", "capacidad", "tipo"),
     "Estudiantes": ("id_estudiante", "cedula", "nombre", "apellido", "nivel"),
     "Horarios": ("id_horario", "dia_semana", "hora_inicio", "hora_fin"),
