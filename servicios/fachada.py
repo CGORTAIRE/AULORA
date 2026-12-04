@@ -16,6 +16,12 @@ class SistemaAulora:
     def asignar_horario(self, horario, materia, profesor, aula) -> bool:
         return self.__asignador.asignar(horario, materia, profesor, aula)
 
+    def editar_horario(self, horario, dia_semana, hora_inicio, hora_fin, profesor, aula) -> bool:
+        """Edita una asignación a través del servicio de dominio."""
+        return self.__asignador.editar(
+            horario, dia_semana, hora_inicio, hora_fin, profesor, aula
+        )
+
     def liberar_horario(self, horario) -> bool:
         return self.__asignador.liberar(horario)
 
