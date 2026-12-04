@@ -555,6 +555,7 @@ class AuloraApp(tk.Tk):
         self.cmb_horario = self._combo(der, "Horario libre")
         self.cmb_materia_h = self._combo(der, "Materia")
         self.cmb_profesor_h = self._combo(der, "Profesor")
+        self.cmb_materia_h.bind("<<ComboboxSelected>>", self._sugerir_profesor_materia)
         self.cmb_aula_h = self._combo(der, "Aula")
         ttk.Button(der, text="Asignar horario y validar conflictos",
                    command=self._asignar_horario).pack(anchor="w", pady=5)
@@ -850,6 +851,17 @@ class AuloraApp(tk.Tk):
             return
         self._registrar_cambio("Asignación", "Materia-Profesor", f"{materia.nombre} ← {profesor.nombre}", Materia, "asignar_profesor", "Se cambió el docente responsable")
 
+    def _sugerir_profesor_materia(self, _evento=None):
+        """Selecciona automáticamente al docente responsable de la materia."""
+        materia = self._objeto_combo(
+            self.cmb_materia_h, self.materias,
+            lambda o: f"{o.codigo} - {o.nombre}"
+        )
+        if materia is not None and materia.profesor is not None:
+            self.cmb_profesor_h.set(
+                f"{materia.profesor.nombre} {materia.profesor.apellido}"
+            )
+
     def _asignar_horario(self):
         horario = self._objeto_combo(self.cmb_horario, [h for h in self.horarios if h.estado == "Libre"], str)
         materia = self._objeto_combo(self.cmb_materia_h, self.materias, lambda o: f"{o.codigo} - {o.nombre}")
@@ -857,6 +869,15 @@ class AuloraApp(tk.Tk):
         aula = self._objeto_combo(self.cmb_aula_h, self.aulas, lambda o: f"{o.codigo} - {o.nombre}")
         if not all((horario, materia, profesor, aula)):
             messagebox.showwarning("Faltan datos", "Selecciona horario, materia, profesor y aula."); return
+        if materia.profesor is not None and materia.profesor is not profesor:
+            responsable = f"{materia.profesor.nombre} {materia.profesor.apellido}"
+            messagebox.showwarning(
+                "Docente incorrecto",
+                f"La materia {materia.nombre} está asignada a {responsable}. "
+                "Selecciona ese docente para continuar."
+            )
+            self.cmb_profesor_h.set(responsable)
+            return
         try:
             resultado = self.sistema.asignar_horario(horario, materia, profesor, aula)
             if not resultado:
