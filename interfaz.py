@@ -1234,6 +1234,10 @@ class AuloraApp(tk.Tk):
         llenar("cmb_aula_h", self.aulas, lambda o: f"{o.codigo} - {o.nombre}")
         llenar("cmb_estudiante", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_estudiante_consulta", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
+        llenar("cmb_estudiante_arrastre", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
+        llenar("cmb_profesor_consulta", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
+        if hasattr(self, "cmb_materia_arrastre"):
+            self._actualizar_opciones_arrastre()
         llenar("cmb_estudiante_c", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_profesor_d", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
         if hasattr(self, "lista_franjas_disponibilidad"):
@@ -1454,7 +1458,9 @@ class AuloraApp(tk.Tk):
         ).pack(anchor="w")
         ttk.Label(
             cabecera,
-            text=f"Estudiante: {estudiante.nombre} {estudiante.apellido}   ·   Nivel: {estudiante.nivel}",
+            text=(f"Estudiante: {estudiante.nombre} {estudiante.apellido}   ·   "
+                  f"Nivel: {estudiante.nivel}   ·   Paralelo: {estudiante.paralelo}   ·   "
+                  f"Jornada: {estudiante.jornada}   ·   Arrastres: {len(estudiante.materias_arrastre)}"),
             font=("Segoe UI", 10)
         ).pack(anchor="w", pady=(4, 0))
 
@@ -1507,8 +1513,9 @@ class AuloraApp(tk.Tk):
                 if clase:
                     nombre_profesor = f"{clase.profesor.nombre} {clase.profesor.apellido}"
                     inicial_apellido = nombre_profesor.split()[-1][0] + "." if nombre_profesor.split() else ""
+                    marca_arrastre = " [ARRASTRE]" if clase.materia in estudiante.materias_arrastre else ""
                     contenido = (
-                        f"{clase.materia.codigo} · {clase.materia.nombre} · "
+                        f"{clase.materia.codigo} · {clase.materia.nombre}{marca_arrastre} · "
                         f"{clase.profesor.nombre} {inicial_apellido} · {clase.aula.codigo}"
                     )
                 else:
@@ -1529,13 +1536,14 @@ class AuloraApp(tk.Tk):
         detalle_frame = ttk.Frame(ventana, padding=(14, 0, 14, 12))
         detalle_frame.pack(fill="both", expand=True)
         detalle = self._tabla(
-            detalle_frame, ("Día", "Hora", "Materia", "Profesor", "Aula"),
-            (100, 110, 270, 210, 150), 5
+            detalle_frame, ("Día", "Hora", "Materia", "Tipo", "Profesor", "Aula"),
+            (90, 100, 230, 90, 190, 130), 5
         )
         for h in clases:
+            tipo = "Arrastre" if h.materia in estudiante.materias_arrastre else "Regular"
             detalle.insert("", "end", values=(
                 h.dia_semana, f"{h.hora_inicio}-{h.hora_fin}",
-                h.materia.nombre,
+                h.materia.nombre, tipo,
                 f"{h.profesor.nombre} {h.profesor.apellido}",
                 h.aula.nombre
             ))
