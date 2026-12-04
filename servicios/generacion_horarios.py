@@ -30,15 +30,16 @@ class ServicioGeneracionHorarios:
         return {"asignados": asignados, "pendientes": pendientes}
 
 
-    def generar_nivel(self, carrera, nivel, estudiantes, materias, horarios, aulas):
+    def generar_nivel(self, carrera, nivel, estudiantes, materias, horarios, aulas, materias_grupo=None):
         """Genera un horario común y completa matrículas parciales del grupo."""
         grupo = [
             estudiante for estudiante in estudiantes
             if estudiante.nivel == nivel and estudiante.carrera is carrera
         ]
+        materias_validas = materias_grupo if materias_grupo is not None else carrera.consultar_materias()
         materias_nivel = [
             materia for materia in materias
-            if materia.nivel == nivel and materia in carrera.consultar_materias()
+            if materia.nivel == nivel and materia in materias_validas
         ]
         if not grupo:
             return {"estudiantes": [], "asignados": [], "pendientes": [
@@ -109,6 +110,17 @@ class ServicioGeneracionHorarios:
             )
 
         return {"estudiantes": grupo, "asignados": asignados, "pendientes": pendientes}
+
+
+    def generar_grupo(self, grupo, horarios, aulas):
+        """Genera un horario para un paralelo con materias independientes."""
+        resultado = self.generar_nivel(
+            grupo.carrera, grupo.nivel, grupo.estudiantes,
+            grupo.materias, horarios, aulas,
+            materias_grupo=grupo.materias
+        )
+        grupo.registrar_horarios(franja for _, franja, _ in resultado["asignados"])
+        return resultado
 
     def __completar_horas(self, estudiante, materia, horarios, aulas, capacidad_requerida):
         """Programa las horas semanales que faltan; devuelve el motivo si no puede.
