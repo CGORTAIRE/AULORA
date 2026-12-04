@@ -741,6 +741,9 @@ class AuloraApp(tk.Tk):
             "No necesitas seleccionar un aula para cada clase."
         )
         self.cmb_grupo = self._combo(grupo, "Semestre · paralelo · jornada")
+        ttk.Button(grupo, text="Editar una asignación generada",
+                   command=self._editar_asignacion_grupo).pack(anchor="w", pady=(7, 2))
+
         tk.Button(
             grupo, text="GENERAR HORARIO DEL PARALELO",
             command=self._generar_horario_automatico,
@@ -1511,6 +1514,121 @@ class AuloraApp(tk.Tk):
         self._refrescar("Horarios")
         self._refrescar_relaciones()
         self._ver_horario()
+
+    def _editar_asignacion_grupo(self):
+        """Edita día, hora, docente o aula de una clase del paralelo."""
+        grupo = next((g for g in self.grupos if g.nombre == self.cmb_grupo.get()), None)
+        if grupo is None:
+            messagebox.showwarning("Falta grupo", "Selecciona un paralelo.")
+            return
+        asignaciones = [h for h in grupo.horarios if h.estado == "Asignado" and h.materia]
+        if not asignaciones:
+            messagebox.showinfo("Sin clases", "Primero genera el horario de este paralelo.")
+            return
+
+        ventana = tk.Toplevel(self)
+        ventana.title("Editar asignaciones - " + grupo.nombre)
+        ventana.geometry("900x590")
+        ventana.minsize(760, 480)
+        ttk.Label(ventana, text="Editar horario de " + grupo.nombre,
+                  font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=14, pady=12)
+        columnas = ("dia", "hora", "materia", "profesor", "aula")
+        tabla = ttk.Treeview(ventana, columns=columnas, show="headings", height=9)
+        for col, titulo, ancho in (
+            ("dia", "Día", 90), ("hora", "Hora", 110),
+            ("materia", "Materia", 250), ("profesor", "Profesor", 190),
+            ("aula", "Aula", 130)
+        ):
+            tabla.heading(col, text=titulo)
+            tabla.column(col, width=ancho, anchor="w")
+        tabla.pack(fill="both", expand=True, padx=14, pady=(0, 12))
+        por_id = {}
+        for indice, h in enumerate(asignaciones):
+            iid = str(indice)
+            por_id[iid] = h
+            tabla.insert("", "end", iid=iid, values=(
+                h.dia_semana, h.hora_inicio + "-" + h.hora_fin, h.materia.nombre,
+                h.profesor.nombre + " " + h.profesor.apellido, h.aula.codigo))
+
+        editor = ttk.LabelFrame(ventana, text="Modificar clase seleccionada", padding=12)
+        editor.pack(fill="x", padx=14, pady=(0, 12))
+        fila = ttk.Frame(editor)
+        fila.pack(fill="x")
+        ttk.Label(fila, text="Día").grid(row=0, column=0, sticky="w")
+        dia = ttk.Combobox(fila, state="readonly", values=DIAS, width=12)
+        dia.grid(row=1, column=0, padx=(0, 8), sticky="ew")
+        ttk.Label(fila, text="Hora inicio").grid(row=0, column=1, sticky="w")
+        inicio = ttk.Entry(fila, width=9)
+        inicio.grid(row=1, column=1, padx=(0, 8), sticky="ew")
+        ttk.Label(fila, text="Hora fin").grid(row=0, column=2, sticky="w")
+        fin = ttk.Entry(fila, width=9)
+        fin.grid(row=1, column=2, padx=(0, 8), sticky="ew")
+        ttk.Label(fila, text="Docente responsable").grid(row=0, column=3, sticky="w")
+        nombres_docentes = [p.nombre + " " + p.apellido for p in self.profesores]
+        profesor = ttk.Combobox(fila, state="readonly", values=nombres_docentes, width=23)
+        profesor.grid(row=1, column=3, padx=(0, 8), sticky="ew")
+        ttk.Label(fila, text="Aula").grid(row=0, column=4, sticky="w")
+        nombres_aulas = [a.codigo + " - " + a.nombre for a in self.aulas]
+        aula = ttk.Combobox(fila, state="readonly", values=nombres_aulas, width=18)
+        aula.grid(row=1, column=4, sticky="ew")
+        for columna in range(5):
+            fila.columnconfigure(columna, weight=1)
+        seleccion = {"horario": None}
+
+        def cargar(_evento=None):
+            ids = tabla.selection()
+            if not ids:
+                return
+            actual = por_id[ids[0]]
+            seleccion["horario"] = actual
+            dia.set(actual.dia_semana)
+            inicio.delete(0, "end")
+            inicio.insert(0, actual.hora_inicio)
+            fin.delete(0, "end")
+            fin.insert(0, actual.hora_fin)
+            profesor.set(actual.profesor.nombre + " " + actual.profesor.apellido)
+            aula.set(actual.aula.codigo + " - " + actual.aula.nombre)
+        tabla.bind("<<TreeviewSelect>>", cargar)
+
+        def guardar():
+            actual = seleccion["horario"]
+            if actual is None:
+                messagebox.showwarning("Selecciona una clase", "Elige una fila.", parent=ventana)
+                return
+            docente = next((p for p in self.profesores
+                            if p.nombre + " " + p.apellido == profesor.get()), None)
+            espacio = next((a for a in self.aulas
+                            if a.codigo + " - " + a.nombre == aula.get()), None)
+            if not dia.get() or docente is None or espacio is None:
+                messagebox.showwarning("Datos incompletos", "Completa todos los campos.", parent=ventana)
+                return
+            try:
+                correcto = self.sistema.editar_horario(
+                    actual, dia.get(), inicio.get().strip(), fin.get().strip(), docente, espacio)
+                if not correcto:
+                    messagebox.showerror("Cambio rechazado",
+                        "Hay un conflicto o se incumple una regla. La asignación anterior se conservó.",
+                        parent=ventana)
+                    return
+                self._registrar_cambio("Edición manual", "Horario",
+                    grupo.nombre + " | " + actual.materia.nombre + " | " + str(actual),
+                    SistemaAulora, "editar_horario",
+                    "Cambio validado de día, hora, docente o aula")
+                self._guardar()
+                ids = tabla.selection()
+                if ids:
+                    tabla.item(ids[0], values=(
+                        actual.dia_semana, actual.hora_inicio + "-" + actual.hora_fin,
+                        actual.materia.nombre, actual.profesor.nombre + " " + actual.profesor.apellido,
+                        actual.aula.codigo))
+                self._refrescar_historial()
+                messagebox.showinfo("Guardado", "La asignación se actualizó correctamente.", parent=ventana)
+            except (ValueError, RuntimeError) as error:
+                messagebox.showerror("No se pudo editar", str(error), parent=ventana)
+
+        ttk.Button(editor, text="Guardar cambios y validar", command=guardar).pack(anchor="e", pady=(10, 0))
+        tabla.selection_set("0")
+        cargar()
 
     def _generar_horario_automatico(self):
         """Genera el horario del paralelo seleccionado, no de un estudiante."""
