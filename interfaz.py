@@ -143,7 +143,6 @@ class AuloraApp(tk.Tk):
         for pagina in self.paginas.values():
             pagina.pack_forget()
         self.paginas[nombre].pack(fill="both", expand=True)
-        self.estado.config(text=nombre)
 
     def _encabezado_pagina(self, parent, titulo, descripcion):
         tk.Label(
