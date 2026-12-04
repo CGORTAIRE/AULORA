@@ -644,11 +644,30 @@ class AuloraApp(tk.Tk):
             font=("Segoe UI", 9, "bold"), cursor="hand2"
         ).pack(anchor="w", pady=(3, 0))
 
-        docentes = seccion(preparar, "C. Docentes", "Asigna a cada materia su profesor responsable.")
-        self.cmb_materia_prof = self._combo(docentes, "Materia")
+        docentes = seccion(
+            preparar, "C. Docentes",
+            "Selecciona un profesor una sola vez y marca todas las materias que impartirá."
+        )
         self.cmb_profesor = self._combo(docentes, "Profesor")
-        ttk.Button(docentes, text="Asignar profesor a materia",
-                   command=self._asignar_profesor).pack(anchor="w", pady=(5, 0))
+        ttk.Label(
+            docentes, text="Materias (puedes seleccionar varias con Ctrl o Shift):"
+        ).pack(anchor="w", pady=(7, 3))
+        lista_frame = ttk.Frame(docentes)
+        lista_frame.pack(fill="x")
+        self.lista_materias_prof = tk.Listbox(
+            lista_frame, selectmode=tk.EXTENDED, height=6,
+            exportselection=False, font=("Segoe UI", 9)
+        )
+        barra_materias = ttk.Scrollbar(
+            lista_frame, orient="vertical", command=self.lista_materias_prof.yview
+        )
+        self.lista_materias_prof.configure(yscrollcommand=barra_materias.set)
+        self.lista_materias_prof.pack(side="left", fill="x", expand=True)
+        barra_materias.pack(side="right", fill="y")
+        ttk.Button(
+            docentes, text="Asignar profesor a las materias seleccionadas",
+            command=self._asignar_profesor_materias
+        ).pack(anchor="w", pady=(7, 0))
 
         disponibilidad = seccion(preparar, "D. Disponibilidad", "Registra los días y franjas en que puede enseñar cada profesor.")
         self.cmb_profesor_d = self._combo(disponibilidad, "Profesor")
@@ -829,8 +848,18 @@ class AuloraApp(tk.Tk):
                 getattr(self, combo)["values"] = [formato(o) for o in lista]
         llenar("cmb_carrera", self.carreras, lambda o: f"{o.codigo} - {o.nombre}")
         llenar("cmb_materia", self.materias, lambda o: f"{o.codigo} - {o.nombre}")
-        llenar("cmb_materia_prof", self.materias, lambda o: f"{o.codigo} - {o.nombre}")
         llenar("cmb_profesor", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
+        if hasattr(self, "lista_materias_prof"):
+            seleccionadas = {
+                self.lista_materias_prof.get(i)
+                for i in self.lista_materias_prof.curselection()
+            }
+            self.lista_materias_prof.delete(0, "end")
+            for materia in self.materias:
+                etiqueta = f"{materia.codigo} - {materia.nombre}"
+                self.lista_materias_prof.insert("end", etiqueta)
+                if etiqueta in seleccionadas:
+                    self.lista_materias_prof.selection_set("end")
         llenar("cmb_horario", [h for h in self.horarios if h.estado == "Libre"], str)
         llenar("cmb_materia_h", self.materias, lambda o: f"{o.codigo} - {o.nombre}")
         llenar("cmb_profesor_h", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
@@ -1064,6 +1093,56 @@ class AuloraApp(tk.Tk):
             messagebox.showerror("No se pudo asignar", str(error))
             return
         self._registrar_cambio("Asignación", "Materia-Profesor", f"{materia.nombre} ← {profesor.nombre}", Materia, "asignar_profesor", "Se cambió el docente responsable")
+
+    def _asignar_profesor_materias(self):
+        """Asigna un docente a varias materias seleccionadas en una sola operación."""
+        profesor = self._objeto_combo(
+            self.cmb_profesor, self.profesores,
+            lambda o: f"{o.nombre} {o.apellido}"
+        )
+        indices = self.lista_materias_prof.curselection()
+        if profesor is None or not indices:
+            messagebox.showwarning(
+                "Faltan datos",
+                "Selecciona un profesor y al menos una materia."
+            )
+            return
+
+        materias = [self.materias[i] for i in indices]
+        bloqueadas = [
+            m.nombre for m in materias
+            if m.horarios and m.profesor is not profesor
+        ]
+        if bloqueadas:
+            messagebox.showwarning(
+                "No se puede cambiar el docente",
+                "Primero libera los horarios de estas materias:\\n"
+                + "\\n".join(bloqueadas)
+            )
+            return
+
+        if not messagebox.askyesno(
+            "Confirmar asignación",
+            f"¿Asignar a {profesor.nombre} {profesor.apellido} "
+            f"{len(materias)} materia(s)?"
+        ):
+            return
+
+        for materia in materias:
+            materia.asignar_profesor(profesor)
+
+        nombres = ", ".join(m.nombre for m in materias)
+        self._registrar_cambio(
+            "Asignación grupal", "Materias-Profesor",
+            f"{profesor.nombre} {profesor.apellido}: {nombres}",
+            Materia, "asignar_profesor",
+            f"Se asignó un mismo docente a {len(materias)} materias"
+        )
+        messagebox.showinfo(
+            "Asignación completada",
+            f"Se asignaron {len(materias)} materias a "
+            f"{profesor.nombre} {profesor.apellido}."
+        )
 
     def _sugerir_profesor_materia(self, _evento=None):
         """Selecciona automáticamente al docente responsable de la materia."""
