@@ -564,7 +564,7 @@ class AuloraApp(tk.Tk):
         self.cmb_materia_e = self._combo(der, "Materia")
         ttk.Button(der, text="Matricular y asignar horario",
                    command=self._matricular).pack(anchor="w", pady=4)
-        ttk.Button(der, text="Generar horario del nivel automáticamente",
+        ttk.Button(der, text="Generar horarios de toda la carrera y nivel",
                    command=self._generar_horario_automatico).pack(anchor="w", pady=4)
         ttk.Button(der, text="Consultar horario semanal",
                    command=self._ver_horario).pack(anchor="w", pady=4)
@@ -909,52 +909,70 @@ class AuloraApp(tk.Tk):
         self._ver_horario()
 
     def _generar_horario_automatico(self):
+        """Genera una agenda común para todos los estudiantes de la carrera y nivel."""
         estudiante = self._objeto_combo(
             self.cmb_estudiante, self.estudiantes,
             lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
         )
         if estudiante is None:
-            messagebox.showwarning("Falta estudiante", "Selecciona un estudiante.")
+            messagebox.showwarning("Falta estudiante", "Selecciona un estudiante del nivel que deseas organizar.")
             return
-
-        # Se proponen las materias del mismo nivel que todavía no cursa.
-        materias = [
-            materia for materia in self.materias
-            if materia.nivel == estudiante.nivel
-            and (estudiante.carrera is None
-                 or materia in estudiante.carrera.consultar_materias())
-            and materia not in estudiante.materias
+        if estudiante.carrera is None:
+            messagebox.showwarning(
+                "Falta carrera",
+                "Primero inscribe al estudiante en una carrera para identificar su grupo."
+            )
+            return
+        grupo = [
+            e for e in self.estudiantes
+            if e.carrera is estudiante.carrera and e.nivel == estudiante.nivel
         ]
-        if not materias:
+        materias = [
+            m for m in self.materias
+            if m.nivel == estudiante.nivel and m in estudiante.carrera.consultar_materias()
+        ]
+        if not grupo or not materias:
             messagebox.showinfo(
-                "Sin materias", "No hay materias pendientes para el nivel del estudiante."
+                "Sin datos para generar",
+                "No hay estudiantes o materias vinculadas a esa carrera y nivel."
             )
             return
 
-        resultado = self.sistema.generar_horario_estudiante(
-            estudiante, materias, self.horarios, self.aulas
+        resultado = self.sistema.generar_horario_nivel(
+            estudiante.carrera, estudiante.nivel, self.estudiantes,
+            self.materias, self.horarios, self.aulas
         )
         for materia, horario, aula in resultado["asignados"]:
             self._registrar_cambio(
-                "Asignación automática", "Horario",
+                "Generación automática", "Horario",
                 f"{materia.nombre} | {horario} | {aula.nombre}",
-                SistemaAulora, "generar_horario_estudiante",
-                "Horario generado automáticamente para el estudiante"
+                SistemaAulora, "generar_horario_nivel",
+                f"Horario común para {len(resultado['estudiantes'])} estudiantes "
+                f"de {estudiante.carrera.nombre}, nivel {estudiante.nivel}"
             )
 
         self._refrescar("Horarios")
         self._refrescar_relaciones()
+        self._refrescar_inicio()
 
-        asignados = len(resultado["asignados"])  # clases semanales
+        asignados = len(resultado["asignados"])
         pendientes = len(resultado["pendientes"])
-        detalle = "\n".join(
-            f"- {materia.nombre}: {motivo}"
+        detalle = "\\n".join(
+            f"- {materia.nombre if materia else 'Grupo'}: {motivo}"
             for materia, motivo in resultado["pendientes"]
         )
-        mensaje = f"Clases semanales en su horario: {asignados}\nMaterias pendientes: {pendientes}"
+        mensaje = (
+            f"Grupo: {estudiante.carrera.nombre} · Nivel {estudiante.nivel}\\n"
+            f"Estudiantes incluidos: {len(resultado['estudiantes'])}\\n"
+            f"Franjas de clase generadas: {asignados}\\n"
+            f"Materias pendientes: {pendientes}"
+        )
         if detalle:
-            mensaje += f"\n\nPendientes:\n{detalle}"
-        messagebox.showinfo("Generación automática", mensaje)
+            mensaje += f"\\n\\nRevisar:\\n{detalle}"
+        messagebox.showinfo("Resultado de generación automática", mensaje)
+        self.cmb_estudiante.set(
+            f"{estudiante.cedula} - {estudiante.nombre} {estudiante.apellido}"
+        )
         self._ver_horario()
 
     def _crear_historial(self):
