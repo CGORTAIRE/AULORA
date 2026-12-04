@@ -217,8 +217,8 @@ class AuloraApp(tk.Tk):
 
         pasos = [
             ("1. Registrar información", "Crea carreras, materias, docentes, aulas y estudiantes.", "Registros"),
-            ("2. Preparar asignaciones", "Relaciona las materias con carreras y docentes; inscribe estudiantes.", "Asignaciones"),
-            ("3. Generar o consultar horarios", "Selecciona un estudiante y genera el horario de su carrera y nivel.", "Asignaciones"),
+            ("2. Preparar asignaciones", "Relaciona materias, docentes y disponibilidad; inscribe estudiantes y registra materias de arrastre.", "Asignaciones"),
+            ("3. Generar o consultar horarios", "Genera por semestre y paralelo; consulta horarios de estudiantes y docentes.", "Asignaciones"),
         ]
         for titulo, descripcion, destino in pasos:
             fila = tk.Frame(guia, bg="#f4f7fb", padx=12, pady=9)
