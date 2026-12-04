@@ -887,34 +887,67 @@ class AuloraApp(tk.Tk):
             self.carreras[0].agregar_materia(materia)
 
         # Docentes de demostración: la malla no contiene asignaciones docentes.
-        nombres_docentes = [
-            ("Andrea", "Mendoza"), ("Carlos", "Zambrano"),
-            ("María", "Cedeño"), ("Jorge", "Vera"),
-            ("Daniela", "Ponce"), ("Luis", "Mora"),
-            ("Gabriela", "Loor"), ("Pedro", "Cevallos"),
-            ("Sofía", "Delgado"), ("Miguel", "Paz"),
-            ("Paola", "Bravo"), ("José", "Mendoza"),
-            ("Camila", "Reyes"), ("David", "Molina"),
-            ("Valeria", "Alcívar"),
+        docentes_demo = [
+            ("Andrea", "Mendoza", "Programación"),
+            ("Carlos", "Zambrano", "Programación"),
+            ("María", "Cedeño", "Bases de datos"),
+            ("Jorge", "Vera", "Bases de datos"),
+            ("Daniela", "Ponce", "Redes"),
+            ("Luis", "Mora", "Redes"),
+            ("Gabriela", "Loor", "Sistemas operativos"),
+            ("Pedro", "Cevallos", "Sistemas operativos"),
+            ("Sofía", "Delgado", "Matemáticas"),
+            ("Miguel", "Paz", "Matemáticas"),
+            ("Paola", "Bravo", "Ingeniería de software"),
+            ("José", "Mendoza", "Ingeniería de software"),
+            ("Camila", "Reyes", "Seguridad informática"),
+            ("David", "Molina", "Seguridad informática"),
+            ("Valeria", "Alcívar", "Inteligencia artificial"),
+            ("Mateo", "Vera", "Inteligencia artificial"),
+            ("Isabel", "Ponce", "Electrónica"),
+            ("Javier", "Loor", "Electrónica"),
+            ("Emilia", "Cedeño", "Investigación"),
+            ("Samuel", "Bravo", "Investigación"),
+            ("Renata", "Mora", "Gestión TI"),
+            ("Adrián", "Paz", "Gestión TI"),
+            ("Julieta", "Reyes", "Física"),
+            ("Benjamín", "Molina", "Física"),
+            ("Antonella", "Delgado", "Aplicaciones web"),
+            ("Thiago", "Zambrano", "Aplicaciones web"),
+            ("Mariana", "Cevallos", "Auditoría"),
+            ("Nicolás", "Alcívar", "Auditoría"),
+            ("Lucía", "Mendoza", "Sistemas distribuidos"),
+            ("Martín", "Vera", "Sistemas distribuidos"),
         ]
         self.profesores = [
-            Profesor(i, f"130000{i:04d}", nombre, apellido)
-            for i, (nombre, apellido) in enumerate(nombres_docentes, start=1)
+            Profesor(i, f"130000{i:04d}", nombre, apellido, especialidad)
+            for i, (nombre, apellido, especialidad) in enumerate(docentes_demo, start=1)
         ]
-        for indice, materia in enumerate(self.materias):
-            materia.asignar_profesor(self.profesores[indice % len(self.profesores)])
 
-        # Tres estudiantes ficticios por semestre para probar la generación grupal.
-        nombres_estudiantes = [
-            ("Sofía", "Vera"), ("Mateo", "Ponce"), ("Valentina", "Loor"),
-            ("Ismael", "Mendoza"), ("Camila", "Reyes"), ("Joaquín", "Mora"),
-            ("Daniela", "Cedeño"), ("Andrés", "Zambrano"), ("Paula", "Bravo"),
-            ("Gabriel", "Delgado"), ("Lucía", "Paz"), ("Martín", "Cevallos"),
-            ("Emilia", "Alcívar"), ("Sebastián", "Molina"), ("Antonella", "Vera"),
-            ("Thiago", "Ponce"), ("Mariana", "Loor"), ("Nicolás", "Mendoza"),
-            ("Isabella", "Reyes"), ("Samuel", "Mora"), ("Renata", "Cedeño"),
-            ("Adrián", "Zambrano"), ("Julieta", "Bravo"), ("Benjamín", "Delgado"),
-        ]
+        def especialidad_para(materia):
+            nombre = materia.nombre.lower()
+            reglas = [
+                (("program", "algoritmo", "estructura de datos", "orientada a objetos"), "Programación"),
+                (("base de datos", "minería de datos"), "Bases de datos"),
+                (("red", "conmutación", "enrutamiento", "comunicaciones"), "Redes"),
+                (("sistema operativo", "servidor"), "Sistemas operativos"),
+                (("álgebra", "matemática", "estadística", "discreta"), "Matemáticas"),
+                (("software", "requisitos", "interfaces"), "Ingeniería de software"),
+                (("seguridad", "forense", "auditoría"), "Seguridad informática"),
+                (("inteligencia artificial", "inteligencia de negocios"), "Inteligencia artificial"),
+                (("física", "electrónicos", "digitales"), "Electrónica"),
+                (("investigación", "metodología"), "Investigación"),
+                (("gobierno", "gestión", "proyectos", "deontología"), "Gestión TI"),
+                (("web", "móviles", "emergentes"), "Aplicaciones web"),
+                (("distribuidos", "integración", "plataformas"), "Sistemas distribuidos"),
+            ]
+            return next((area for palabras, area in reglas if any(p in nombre for p in palabras)), "Gestión TI")
+
+        for indice, materia in enumerate(self.materias):
+            area = especialidad_para(materia)
+            candidatos = [p for p in self.profesores if p.especialidad == area]
+            materia.asignar_profesor(candidatos[indice % len(candidatos)])
+
         # Tres paralelos por semestre: A matutino, B vespertino y C nocturno.
         # Cada paralelo posee copias independientes de las materias de la malla,
         # mientras los docentes y las aulas comparten sus agendas reales.
