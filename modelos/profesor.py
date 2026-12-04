@@ -4,14 +4,25 @@ from .persona import Persona
 class Profesor(Persona):
     """Docente encargado de impartir las materias."""
 
-    def __init__(self, id_profesor, cedula, nombre, apellido):
+    def __init__(self, id_profesor, cedula, nombre, apellido, especialidad='General'):
         super().__init__(id_profesor, cedula, nombre, apellido)
+        self.__especialidad = especialidad
         self.__horarios_asignados = []
         self.__disponibilidad = []   # (día, hora_inicio, hora_fin)
 
     @property
     def id_profesor(self):
         return self.identificador
+
+    @property
+    def especialidad(self):
+        return self.__especialidad
+
+    @especialidad.setter
+    def especialidad(self, valor):
+        if not valor:
+            raise ValueError("La especialidad no puede estar vacía")
+        self.__especialidad = valor
 
     @property
     def horarios_asignados(self):
