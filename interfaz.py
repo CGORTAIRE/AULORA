@@ -89,39 +89,173 @@ class AuloraApp(tk.Tk):
             pickle.dump(datos, archivo)
 
     def _construir(self):
-        cabecera = ttk.Frame(self, padding=(22, 18, 22, 10))
-        cabecera.pack(fill="x")
-        ttk.Label(cabecera, text="AULORA", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(cabecera, text="Sistema de organización y asignación de horarios académicos",
-                  style="Sub.TLabel").pack(anchor="w")
-        self.estado = ttk.Label(cabecera, text="Administración de datos académicos")
-        self.estado.pack(anchor="e")
+        """Construye la navegación lateral y las vistas principales."""
+        principal = tk.Frame(self, bg="#f4f7fb")
+        principal.pack(fill="both", expand=True)
 
-        self.tabs = ttk.Notebook(self)
-        self.tabs.pack(fill="both", expand=True, padx=18, pady=(5, 18))
+        lateral = tk.Frame(principal, bg="#142b4a", width=220)
+        lateral.pack(side="left", fill="y")
+        lateral.pack_propagate(False)
+
+        tk.Label(
+            lateral, text="AULORA", bg="#142b4a", fg="white",
+            font=("Segoe UI", 21, "bold")
+        ).pack(anchor="w", padx=22, pady=(25, 2))
+        tk.Label(
+            lateral, text="GESTIÓN ACADÉMICA", bg="#142b4a", fg="#a9bfd9",
+            font=("Segoe UI", 8, "bold")
+        ).pack(anchor="w", padx=24, pady=(0, 24))
+
+        self.contenido = tk.Frame(principal, bg="#f4f7fb")
+        self.contenido.pack(side="right", fill="both", expand=True)
+
+        self.paginas = {}
         self.vistas = {}
+        nombres = ["Inicio", *CAMPOS.keys(), "Asignaciones", "Historial"]
+        for nombre in nombres:
+            pagina = tk.Frame(self.contenido, bg="#f4f7fb")
+            self.paginas[nombre] = pagina
+
+        for nombre in nombres:
+            tk.Button(
+                lateral, text=("⌂  " if nombre == "Inicio" else "   ") + nombre,
+                command=lambda n=nombre: self._mostrar_pagina(n),
+                anchor="w", relief="flat", bd=0,
+                bg="#142b4a", fg="white", activebackground="#24466e",
+                activeforeground="white", font=("Segoe UI", 10),
+                padx=20, pady=11, cursor="hand2"
+            ).pack(fill="x", padx=8, pady=1)
+
+        pie = tk.Label(
+            lateral, text="ULEAM · AULORA", bg="#142b4a", fg="#a9bfd9",
+            font=("Segoe UI", 8)
+        )
+        pie.pack(side="bottom", pady=18)
+
+        self._crear_inicio()
         for nombre in CAMPOS:
             self.vistas[nombre] = self._crear_pestana(nombre)
         self._crear_relaciones()
         self._crear_historial()
+        self._mostrar_pagina("Inicio")
+
+    def _mostrar_pagina(self, nombre):
+        for pagina in self.paginas.values():
+            pagina.pack_forget()
+        self.paginas[nombre].pack(fill="both", expand=True)
+        self.estado.config(text=nombre)
+
+    def _encabezado_pagina(self, parent, titulo, descripcion):
+        tk.Label(
+            parent, text=titulo, bg="#f4f7fb", fg="#15345b",
+            font=("Segoe UI", 20, "bold")
+        ).pack(anchor="w", padx=24, pady=(22, 2))
+        tk.Label(
+            parent, text=descripcion, bg="#f4f7fb", fg="#667085",
+            font=("Segoe UI", 10)
+        ).pack(anchor="w", padx=25, pady=(0, 16))
+
+    def _crear_inicio(self):
+        frame = self.paginas["Inicio"]
+        self._encabezado_pagina(
+            frame, "Panel principal",
+            "Resumen general de la información académica registrada"
+        )
+        tarjetas = tk.Frame(frame, bg="#f4f7fb")
+        tarjetas.pack(fill="x", padx=20, pady=8)
+        self.indicadores = {}
+        for indice, (clave, titulo) in enumerate((
+            ("estudiantes", "Estudiantes"), ("profesores", "Profesores"),
+            ("materias", "Materias"), ("aulas", "Aulas"),
+            ("horarios_libres", "Franjas libres"),
+            ("horarios_asignados", "Franjas asignadas")
+        )):
+            tarjeta = tk.Frame(tarjetas, bg="white", highlightbackground="#dce4ee",
+                              highlightthickness=1, padx=16, pady=14)
+            tarjeta.grid(row=indice // 3, column=indice % 3, sticky="nsew",
+                         padx=6, pady=6)
+            tarjetas.columnconfigure(indice % 3, weight=1)
+            tk.Label(tarjeta, text=titulo, bg="white", fg="#667085",
+                     font=("Segoe UI", 9)).pack(anchor="w")
+            valor = tk.Label(tarjeta, text="0", bg="white", fg="#15345b",
+                             font=("Segoe UI", 23, "bold"))
+            valor.pack(anchor="w", pady=(5, 0))
+            self.indicadores[clave] = valor
+
+        tk.Label(
+            frame, text="Accesos rápidos", bg="#f4f7fb", fg="#15345b",
+            font=("Segoe UI", 12, "bold")
+        ).pack(anchor="w", padx=26, pady=(22, 8))
+        accesos = tk.Frame(frame, bg="#f4f7fb")
+        accesos.pack(anchor="w", padx=20)
+        for texto, destino in (
+            ("Ver horarios", "Horarios"), ("Gestionar estudiantes", "Estudiantes"),
+            ("Asignaciones académicas", "Asignaciones")
+        ):
+            tk.Button(
+                accesos, text=texto, command=lambda n=destino: self._mostrar_pagina(n),
+                bg="#1f5b91", fg="white", activebackground="#17466f",
+                activeforeground="white", relief="flat", padx=14, pady=10,
+                font=("Segoe UI", 9, "bold"), cursor="hand2"
+            ).pack(side="left", padx=6)
+
+    def _refrescar_inicio(self):
+        if not hasattr(self, "indicadores"):
+            return
+        valores = {
+            "estudiantes": len(self.estudiantes),
+            "profesores": len(self.profesores),
+            "materias": len(self.materias),
+            "aulas": len(self.aulas),
+            "horarios_libres": sum(h.estado == "Libre" for h in self.horarios),
+            "horarios_asignados": sum(h.estado == "Asignado" for h in self.horarios),
+        }
+        for clave, valor in valores.items():
+            self.indicadores[clave].config(text=str(valor))
 
     def _crear_pestana(self, nombre):
-        frame = ttk.Frame(self.tabs, padding=12)
-        self.tabs.add(frame, text=nombre)
+        frame = self.paginas[nombre]
+        self._encabezado_pagina(
+            frame, nombre,
+            f"Administración y consulta de {nombre.lower()} registrados en AULORA"
+        )
+        acciones = tk.Frame(frame, bg="#f4f7fb")
+        acciones.pack(fill="x", padx=22, pady=(0, 10))
+        tk.Button(
+            acciones, text="+ Registrar",
+            command=lambda n=nombre: self._formulario(n),
+            bg="#1f5b91", fg="white", relief="flat",
+            padx=14, pady=8, cursor="hand2"
+        ).pack(side="left", padx=(0, 7))
+        tk.Button(
+            acciones, text="Editar",
+            command=lambda n=nombre: self._editar(n),
+            relief="flat", padx=14, pady=8, cursor="hand2"
+        ).pack(side="left", padx=4)
+        tk.Button(
+            acciones, text="Eliminar",
+            command=lambda n=nombre: self._eliminar(n),
+            relief="flat", padx=14, pady=8, cursor="hand2"
+        ).pack(side="left", padx=4)
+        if nombre == "Horarios":
+            tk.Button(
+                acciones, text="Liberar franja",
+                command=self._liberar_horario, relief="flat",
+                padx=14, pady=8, cursor="hand2"
+            ).pack(side="left", padx=4)
+
+        tabla_frame = tk.Frame(frame, bg="white", padx=10, pady=10)
+        tabla_frame.pack(fill="both", expand=True, padx=22, pady=(0, 20))
         columnas = CAMPOS[nombre]
-        tabla = ttk.Treeview(frame, columns=columnas, show="headings", height=15)
+        tabla = ttk.Treeview(tabla_frame, columns=columnas,
+                             show="headings", height=15)
         for campo in columnas:
             tabla.heading(campo, text=campo.replace("_", " ").title())
             tabla.column(campo, width=145, anchor="center")
-        tabla.pack(fill="both", expand=True, pady=(0, 12))
-        botones = ttk.Frame(frame)
-        botones.pack(fill="x")
-        ttk.Button(botones, text="＋ Registrar", command=lambda n=nombre: self._formulario(n)).pack(side="left", padx=4)
-        ttk.Button(botones, text="Editar seleccionado", command=lambda n=nombre: self._editar(n)).pack(side="left", padx=4)
-        ttk.Button(botones, text="Eliminar seleccionado", command=lambda n=nombre: self._eliminar(n)).pack(side="left", padx=4)
-        if nombre == "Horarios":
-            ttk.Button(botones, text="Liberar seleccionado", command=self._liberar_horario).pack(side="left", padx=4)
-        ttk.Button(botones, text="Actualizar tabla", command=lambda n=nombre: self._refrescar(n)).pack(side="right", padx=4)
+        scroll = ttk.Scrollbar(tabla_frame, orient="vertical", command=tabla.yview)
+        tabla.configure(yscrollcommand=scroll.set)
+        tabla.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
         return {"tabla": tabla}
 
     def _coleccion(self, nombre):
@@ -754,7 +888,7 @@ class AuloraApp(tk.Tk):
         for c, ancho in zip(cols, (105, 120, 180, 210, 110, 300)):
             self.tabla_historial.heading(c, text=c.title())
             self.tabla_historial.column(c, width=ancho, anchor="w")
-        self.tabla_historial.pack(fill="both", expand=True)
+        self.tabla_historial.pack(fill="both", expand=True, padx=22, pady=(0, 20))
 
     def _refrescar_historial(self):
         if not hasattr(self, "tabla_historial"):
