@@ -13,7 +13,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
 
-from modelos import Aula, Carrera, Estudiante, Horario, Materia, Profesor
+from modelos import Aula, Carrera, Estudiante, Horario, Materia, Profesor, GrupoAcademico
 from modelos.horario import DIAS
 from servicios import FabricaHorarios, SistemaAulora
 
@@ -23,7 +23,7 @@ DATA = BASE / "data" / "aulora_v2.pkl"
 CAMPOS = {
     "Carreras": ("id_carrera", "codigo", "nombre", "facultad"),
     "Materias": ("id_materia", "codigo", "nombre", "creditos", "nivel", "tipo_aula"),
-    "Profesores": ("id_profesor", "cedula", "nombre", "apellido"),
+    "Profesores": ("id_profesor", "cedula", "nombre", "apellido", "especialidad"),
     "Aulas": ("id_aula", "codigo", "nombre", "capacidad", "tipo"),
     "Estudiantes": ("id_estudiante", "cedula", "nombre", "apellido", "nivel"),
     "Horarios": ("id_horario", "dia_semana", "hora_inicio", "hora_fin"),
@@ -39,6 +39,14 @@ METODOS = {
 }
 
 
+# Horas que abarca cada jornada.
+JORNADAS = {
+    "Matutina": ("07:00", "12:00"),
+    "Vespertina": ("13:00", "18:00"),
+    "Nocturna": ("18:00", "22:00"),
+}
+
+
 class AuloraApp(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -49,6 +57,7 @@ class AuloraApp(tk.Tk):
 
         self.carreras, self.materias = [], []
         self.profesores, self.aulas, self.estudiantes, self.horarios = [], [], [], []
+        self.grupos = []
         self.historial = []
         self.fabrica = FabricaHorarios()
         self.sistema = SistemaAulora()
@@ -75,8 +84,9 @@ class AuloraApp(tk.Tk):
                 with DATA.open("rb") as archivo:
                     datos = pickle.load(archivo)
                 for nombre in ("carreras", "materias", "profesores", "aulas",
-                               "estudiantes", "horarios", "historial"):
+                               "estudiantes", "horarios", "historial", "grupos"):
                     setattr(self, nombre, datos.get(nombre, []))
+                self._sincronizar_horarios()
             except Exception:
                 messagebox.showwarning("Datos", "No se pudieron cargar los datos guardados. Se iniciará vacío.")
 
@@ -84,44 +94,291 @@ class AuloraApp(tk.Tk):
         DATA.parent.mkdir(parents=True, exist_ok=True)
         datos = {n: getattr(self, n) for n in (
             "carreras", "materias", "profesores", "aulas",
-            "estudiantes", "horarios", "historial")}
+            "estudiantes", "horarios", "historial", "grupos")}
         with DATA.open("wb") as archivo:
             pickle.dump(datos, archivo)
 
-    def _construir(self):
-        cabecera = ttk.Frame(self, padding=(22, 18, 22, 10))
-        cabecera.pack(fill="x")
-        ttk.Label(cabecera, text="AULORA", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(cabecera, text="Sistema de organización y asignación de horarios académicos",
-                  style="Sub.TLabel").pack(anchor="w")
-        self.estado = ttk.Label(cabecera, text="Administración de datos académicos")
-        self.estado.pack(anchor="e")
+    def _sincronizar_horarios(self):
+        """Incluye en la pestaña Horarios las clases creadas para los paralelos."""
+        for grupo in self.grupos:
+            for horario in grupo.horarios:
+                if horario not in self.horarios:
+                    self.horarios.append(horario)
 
-        self.tabs = ttk.Notebook(self)
-        self.tabs.pack(fill="both", expand=True, padx=18, pady=(5, 18))
+    def _franjas_base(self):
+        """Una sola franja por cada combinación de día y horas."""
+        unicas = {}
+        for h in self.horarios:
+            unicas.setdefault((h.dia_semana, h.hora_inicio, h.hora_fin), h)
+        return list(unicas.values())
+
+    def _franjas_de_jornada(self, jornada):
+        """Crea franjas libres, con identificador nuevo, dentro de una jornada."""
+        inicio, fin = JORNADAS[jornada]
+        siguiente = max((h.id_horario for h in self.horarios), default=0)
+        franjas = []
+        for base in self._franjas_base():
+            if inicio <= base.hora_inicio and base.hora_fin <= fin:
+                siguiente += 1
+                franjas.append(self.fabrica.crear(
+                    siguiente, base.dia_semana, base.hora_inicio, base.hora_fin))
+        return franjas
+
+    def _construir(self):
+        """Construye la navegación lateral y las vistas principales."""
+        principal = tk.Frame(self, bg="#f4f7fb")
+        principal.pack(fill="both", expand=True)
+
+        lateral = tk.Frame(principal, bg="#142b4a", width=220)
+        lateral.pack(side="left", fill="y")
+        lateral.pack_propagate(False)
+
+        tk.Label(
+            lateral, text="AULORA", bg="#142b4a", fg="white",
+            font=("Segoe UI", 21, "bold")
+        ).pack(anchor="w", padx=22, pady=(25, 2))
+        tk.Label(
+            lateral, text="GESTIÓN ACADÉMICA", bg="#142b4a", fg="#a9bfd9",
+            font=("Segoe UI", 8, "bold")
+        ).pack(anchor="w", padx=24, pady=(0, 24))
+
+        self.contenido = tk.Frame(principal, bg="#f4f7fb")
+        self.contenido.pack(side="right", fill="both", expand=True)
+
+        self.paginas = {}
         self.vistas = {}
+        nombres = ["Inicio", "Registros", *CAMPOS.keys(), "Asignaciones", "Historial"]
+        menu_principal = ["Inicio", "Registros", "Asignaciones", "Historial"]
+        for nombre in nombres:
+            pagina = tk.Frame(self.contenido, bg="#f4f7fb")
+            self.paginas[nombre] = pagina
+
+        for nombre in menu_principal:
+            tk.Button(
+                lateral, text=("⌂  " if nombre == "Inicio" else "   ") + nombre,
+                command=lambda n=nombre: self._mostrar_pagina(n),
+                anchor="w", relief="flat", bd=0,
+                bg="#142b4a", fg="white", activebackground="#24466e",
+                activeforeground="white", font=("Segoe UI", 10),
+                padx=20, pady=11, cursor="hand2"
+            ).pack(fill="x", padx=8, pady=1)
+
+        pie = tk.Label(
+            lateral, text="ULEAM · AULORA", bg="#142b4a", fg="#a9bfd9",
+            font=("Segoe UI", 8)
+        )
+        pie.pack(side="bottom", pady=18)
+
+        self._crear_inicio()
+        self._crear_registros()
         for nombre in CAMPOS:
             self.vistas[nombre] = self._crear_pestana(nombre)
         self._crear_relaciones()
         self._crear_historial()
+        self._mostrar_pagina("Inicio")
+
+    def _mostrar_pagina(self, nombre):
+        for pagina in self.paginas.values():
+            pagina.pack_forget()
+        self.paginas[nombre].pack(fill="both", expand=True)
+
+    def _encabezado_pagina(self, parent, titulo, descripcion):
+        tk.Label(
+            parent, text=titulo, bg="#f4f7fb", fg="#15345b",
+            font=("Segoe UI", 20, "bold")
+        ).pack(anchor="w", padx=24, pady=(22, 2))
+        tk.Label(
+            parent, text=descripcion, bg="#f4f7fb", fg="#667085",
+            font=("Segoe UI", 10)
+        ).pack(anchor="w", padx=25, pady=(0, 16))
+
+    def _crear_inicio(self):
+        """Pantalla de bienvenida con una ruta sencilla para el administrador."""
+        frame = self.paginas["Inicio"]
+        self._encabezado_pagina(
+            frame, "Bienvenido a AULORA",
+            "Sistema para registrar información académica y organizar horarios."
+        )
+
+        guia = tk.Frame(frame, bg="white", highlightbackground="#dce4ee",
+                        highlightthickness=1, padx=22, pady=18)
+        guia.pack(fill="x", padx=24, pady=(8, 14))
+        tk.Label(
+            guia, text="¿CÓMO EMPEZAR?", bg="white", fg="#15345b",
+            font=("Segoe UI", 14, "bold")
+        ).pack(anchor="w", pady=(0, 8))
+        tk.Label(
+            guia,
+            text=("Sigue estos pasos en orden. Primero registra la información "
+                  "de la universidad y después genera los horarios."),
+            bg="white", fg="#475467", font=("Segoe UI", 10),
+            wraplength=760, justify="left"
+        ).pack(anchor="w", pady=(0, 12))
+
+        pasos = [
+            ("1. Registrar información", "Crea carreras, materias, docentes, aulas y estudiantes.", "Registros"),
+            ("2. Preparar asignaciones", "Relaciona las materias con carreras y docentes; inscribe estudiantes.", "Asignaciones"),
+            ("3. Generar o consultar horarios", "Selecciona un estudiante y genera el horario de su carrera y nivel.", "Asignaciones"),
+        ]
+        for titulo, descripcion, destino in pasos:
+            fila = tk.Frame(guia, bg="#f4f7fb", padx=12, pady=9)
+            fila.pack(fill="x", pady=4)
+            texto = tk.Frame(fila, bg="#f4f7fb")
+            texto.pack(side="left", fill="x", expand=True)
+            tk.Label(texto, text=titulo, bg="#f4f7fb", fg="#15345b",
+                     font=("Segoe UI", 10, "bold")).pack(anchor="w")
+            tk.Label(texto, text=descripcion, bg="#f4f7fb", fg="#667085",
+                     font=("Segoe UI", 9)).pack(anchor="w")
+            tk.Button(
+                fila, text="Abrir", command=lambda n=destino: self._mostrar_pagina(n),
+                bg="#1f5b91", fg="white", activebackground="#17466f",
+                activeforeground="white", relief="flat", padx=15, pady=6,
+                cursor="hand2"
+            ).pack(side="right", padx=6)
+
+        tk.Label(
+            frame, text="¿Solo quieres probar el sistema?",
+            bg="#f4f7fb", fg="#15345b", font=("Segoe UI", 11, "bold")
+        ).pack(anchor="w", padx=26, pady=(4, 2))
+        tk.Label(
+            frame,
+            text="Carga información ficticia de ejemplo. Esto reemplaza los datos actuales guardados.",
+            bg="#f4f7fb", fg="#667085", font=("Segoe UI", 9)
+        ).pack(anchor="w", padx=26)
+        tk.Button(
+            frame, text="Cargar datos de demostración",
+            command=self._cargar_datos_demo, bg="#e8eef6", fg="#15345b",
+            activebackground="#d8e3f0", relief="flat", padx=14, pady=9,
+            font=("Segoe UI", 9, "bold"), cursor="hand2"
+        ).pack(anchor="w", padx=24, pady=8)
+
+        indicadores = tk.Frame(frame, bg="#f4f7fb")
+        indicadores.pack(fill="x", padx=20, pady=(5, 0))
+        self.indicadores = {}
+        for indice, (clave, titulo) in enumerate((
+            ("estudiantes", "Estudiantes"), ("profesores", "Profesores"),
+            ("materias", "Materias"), ("aulas", "Aulas"),
+            ("horarios_libres", "Horarios libres"),
+            ("horarios_asignados", "Horarios asignados")
+        )):
+            tarjeta = tk.Frame(indicadores, bg="white", highlightbackground="#dce4ee",
+                              highlightthickness=1, padx=12, pady=8)
+            tarjeta.grid(row=indice // 3, column=indice % 3, sticky="nsew",
+                         padx=5, pady=4)
+            indicadores.columnconfigure(indice % 3, weight=1)
+            tk.Label(tarjeta, text=titulo, bg="white", fg="#667085",
+                     font=("Segoe UI", 8)).pack(anchor="w")
+            valor = tk.Label(tarjeta, text="0", bg="white", fg="#15345b",
+                             font=("Segoe UI", 18, "bold"))
+            valor.pack(anchor="w", pady=(2, 0))
+            self.indicadores[clave] = valor
+
+    def _crear_registros(self):
+        """Agrupa los seis mantenimientos en tres categorías fáciles de identificar."""
+        frame = self.paginas["Registros"]
+        self._encabezado_pagina(
+            frame, "Gestión de información",
+            "Selecciona una categoría. Cada opción abre su tabla para registrar, editar o eliminar."
+        )
+
+        grupos = [
+            ("INFORMACIÓN ACADÉMICA",
+             "Carreras y asignaturas de cada nivel.",
+             [("Carreras", "Administrar carreras"), ("Materias", "Administrar materias")]),
+            ("PERSONAS",
+             "Docentes y estudiantes registrados.",
+             [("Profesores", "Administrar profesores"), ("Estudiantes", "Administrar estudiantes")]),
+            ("ESPACIOS Y TIEMPOS",
+             "Aulas disponibles y franjas horarias.",
+             [("Aulas", "Administrar aulas"), ("Horarios", "Administrar franjas")]),
+        ]
+
+        for titulo, descripcion, opciones in grupos:
+            tarjeta = tk.Frame(
+                frame, bg="white", highlightbackground="#dce4ee",
+                highlightthickness=1, padx=18, pady=14
+            )
+            tarjeta.pack(fill="x", padx=24, pady=7)
+            tk.Label(
+                tarjeta, text=titulo, bg="white", fg="#15345b",
+                font=("Segoe UI", 11, "bold")
+            ).pack(anchor="w")
+            tk.Label(
+                tarjeta, text=descripcion, bg="white", fg="#667085",
+                font=("Segoe UI", 9)
+            ).pack(anchor="w", pady=(2, 8))
+            fila = tk.Frame(tarjeta, bg="white")
+            fila.pack(fill="x")
+            for destino, texto in opciones:
+                tk.Button(
+                    fila, text=texto,
+                    command=lambda n=destino: self._mostrar_pagina(n),
+                    bg="#eaf0f7", fg="#15345b", activebackground="#dce7f3",
+                    relief="flat", padx=14, pady=8, cursor="hand2"
+                ).pack(side="left", padx=(0, 8))
+
+    def _refrescar_inicio(self):
+        if not hasattr(self, "indicadores"):
+            return
+        valores = {
+            "estudiantes": len(self.estudiantes),
+            "profesores": len(self.profesores),
+            "materias": len(self.materias),
+            "aulas": len(self.aulas),
+            "horarios_libres": sum(h.estado == "Libre" for h in self.horarios),
+            "horarios_asignados": sum(h.estado == "Asignado" for h in self.horarios),
+        }
+        for clave, valor in valores.items():
+            self.indicadores[clave].config(text=str(valor))
 
     def _crear_pestana(self, nombre):
-        frame = ttk.Frame(self.tabs, padding=12)
-        self.tabs.add(frame, text=nombre)
+        frame = self.paginas[nombre]
+        self._encabezado_pagina(
+            frame, nombre,
+            f"Administración y consulta de {nombre.lower()} registrados en AULORA"
+        )
+        acciones = tk.Frame(frame, bg="#f4f7fb")
+        acciones.pack(fill="x", padx=22, pady=(0, 10))
+        tk.Button(
+            acciones, text="+ Registrar",
+            command=lambda n=nombre: self._formulario(n),
+            bg="#1f5b91", fg="white", relief="flat",
+            padx=14, pady=8, cursor="hand2"
+        ).pack(side="left", padx=(0, 7))
+        tk.Button(
+            acciones, text="Editar",
+            command=lambda n=nombre: self._editar(n),
+            relief="flat", padx=14, pady=8, cursor="hand2"
+        ).pack(side="left", padx=4)
+        tk.Button(
+            acciones, text="Eliminar",
+            command=lambda n=nombre: self._eliminar(n),
+            relief="flat", padx=14, pady=8, cursor="hand2"
+        ).pack(side="left", padx=4)
+        if nombre == "Horarios":
+            tk.Button(
+                acciones, text="Liberar franja",
+                command=self._liberar_horario, relief="flat",
+                padx=14, pady=8, cursor="hand2"
+            ).pack(side="left", padx=4)
+
+        tabla_frame = tk.Frame(frame, bg="white", padx=10, pady=10)
+        tabla_frame.pack(fill="both", expand=True, padx=22, pady=(0, 20))
         columnas = CAMPOS[nombre]
-        tabla = ttk.Treeview(frame, columns=columnas, show="headings", height=15)
+        if nombre == "Horarios":
+            columnas += ("estado", "materia", "profesor", "aula")
+        tabla = ttk.Treeview(tabla_frame, columns=columnas,
+                             show="headings", height=15)
         for campo in columnas:
             tabla.heading(campo, text=campo.replace("_", " ").title())
-            tabla.column(campo, width=145, anchor="center")
-        tabla.pack(fill="both", expand=True, pady=(0, 12))
-        botones = ttk.Frame(frame)
-        botones.pack(fill="x")
-        ttk.Button(botones, text="＋ Registrar", command=lambda n=nombre: self._formulario(n)).pack(side="left", padx=4)
-        ttk.Button(botones, text="Editar seleccionado", command=lambda n=nombre: self._editar(n)).pack(side="left", padx=4)
-        ttk.Button(botones, text="Eliminar seleccionado", command=lambda n=nombre: self._eliminar(n)).pack(side="left", padx=4)
+            tabla.column(campo, width=88 if nombre == "Horarios" else 145, anchor="center")
         if nombre == "Horarios":
-            ttk.Button(botones, text="Liberar seleccionado", command=self._liberar_horario).pack(side="left", padx=4)
-        ttk.Button(botones, text="Actualizar tabla", command=lambda n=nombre: self._refrescar(n)).pack(side="right", padx=4)
+            tabla.column("materia", width=230)
+            tabla.column("profesor", width=140)
+        scroll = ttk.Scrollbar(tabla_frame, orient="vertical", command=tabla.yview)
+        tabla.configure(yscrollcommand=scroll.set)
+        tabla.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
         return {"tabla": tabla}
 
     def _coleccion(self, nombre):
@@ -129,15 +386,19 @@ class AuloraApp(tk.Tk):
 
     def _valores(self, nombre, objeto):
         if nombre == "Horarios":
+            asignado = objeto.materia is not None
             return (objeto.id_horario, objeto.dia_semana, objeto.hora_inicio,
-                    objeto.hora_fin)
+                    objeto.hora_fin, objeto.estado,
+                    objeto.materia.nombre if asignado else "-",
+                    f"{objeto.profesor.nombre} {objeto.profesor.apellido}" if asignado else "-",
+                    objeto.aula.codigo if asignado else "-")
         if nombre == "Carreras":
             return (objeto.id_carrera, objeto.codigo, objeto.nombre, objeto.facultad)
         if nombre == "Materias":
             return (objeto.id_materia, objeto.codigo, objeto.nombre,
                     objeto.creditos, objeto.nivel, objeto.tipo_aula or "Cualquiera")
         if nombre == "Profesores":
-            return (objeto.id_profesor, objeto.cedula, objeto.nombre, objeto.apellido)
+            return (objeto.id_profesor, objeto.cedula, objeto.nombre, objeto.apellido, objeto.especialidad)
         if nombre == "Aulas":
             return (objeto.id_aula, objeto.codigo, objeto.nombre, objeto.capacidad, objeto.tipo)
         return (objeto.id_estudiante, objeto.cedula, objeto.nombre, objeto.apellido, objeto.nivel)
@@ -145,7 +406,11 @@ class AuloraApp(tk.Tk):
     def _refrescar(self, nombre):
         tabla = self.vistas[nombre]["tabla"]
         tabla.delete(*tabla.get_children())
-        for obj in self._coleccion(nombre):
+        objetos = self._coleccion(nombre)
+        if nombre == "Horarios":
+            # Primero las clases asignadas, luego las franjas libres.
+            objetos = sorted(objetos, key=lambda h: h.estado != "Asignado")
+        for obj in objetos:
             tabla.insert("", "end", values=self._valores(nombre, obj))
 
     def _refrescar_todo(self):
@@ -153,6 +418,7 @@ class AuloraApp(tk.Tk):
             self._refrescar(nombre)
         self._refrescar_relaciones()
         self._refrescar_historial()
+        self._refrescar_inicio()
 
     def _seleccion(self, nombre):
         tabla = self.vistas[nombre]["tabla"]
@@ -188,7 +454,6 @@ class AuloraApp(tk.Tk):
         })
         self._guardar()
         self._refrescar_historial()
-        self.estado.config(text=f"Último cambio: {accion.lower()} · {entidad}")
 
     def _formulario(self, nombre, objeto=None):
         campos = CAMPOS[nombre]
@@ -338,54 +603,278 @@ class AuloraApp(tk.Tk):
         self._refrescar_relaciones()
 
     def _crear_relaciones(self):
-        frame = ttk.Frame(self.tabs, padding=18)
-        self.tabs.add(frame, text="Relaciones")
-        ttk.Label(frame, text="Asignaciones académicas", style="Title.TLabel").pack(anchor="w", pady=(0, 8))
+        """Organiza las operaciones en un flujo guiado de tres etapas."""
+        frame = self.paginas["Asignaciones"]
+        self._encabezado_pagina(
+            frame, "Organizar horarios",
+            "Sigue las etapas en orden. No necesitas utilizar todas las opciones a la vez."
+        )
+
+        notebook = ttk.Notebook(frame)
+        notebook.pack(fill="both", expand=True, padx=22, pady=(0, 8))
+
+        def pestana_desplazable(titulo):
+            """Crea una pestaña con desplazamiento vertical para ventanas pequeñas."""
+            pagina = ttk.Frame(notebook)
+            canvas = tk.Canvas(
+                pagina, bg="#f4f7fb", highlightthickness=0, borderwidth=0
+            )
+            barra = ttk.Scrollbar(pagina, orient="vertical", command=canvas.yview)
+            canvas.configure(yscrollcommand=barra.set)
+            barra.pack(side="right", fill="y")
+            canvas.pack(side="left", fill="both", expand=True)
+
+            contenido = ttk.Frame(canvas, padding=16)
+            ventana_canvas = canvas.create_window(
+                (0, 0), window=contenido, anchor="nw"
+            )
+
+            def ajustar_region(_evento=None):
+                canvas.configure(scrollregion=canvas.bbox("all"))
+
+            def ajustar_ancho(evento):
+                canvas.itemconfigure(ventana_canvas, width=evento.width)
+
+            contenido.bind("<Configure>", ajustar_region)
+            canvas.bind("<Configure>", ajustar_ancho)
+
+            def rueda(evento):
+                canvas.yview_scroll(int(-1 * (evento.delta / 120)), "units")
+
+            canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", rueda))
+            canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
+
+            notebook.add(pagina, text=titulo)
+            return contenido
+
+        preparar = pestana_desplazable("1. Preparar información")
+        generar = pestana_desplazable("2. Generar horarios")
+        consultar = pestana_desplazable("3. Consultar horario")
+
+        def seccion(parent, titulo, descripcion):
+            caja = tk.LabelFrame(
+                parent, text=titulo, bg="white", fg="#15345b",
+                font=("Segoe UI", 10, "bold"), padx=12, pady=10
+            )
+            caja.pack(fill="x", pady=6)
+            tk.Label(
+                caja, text=descripcion, bg="white", fg="#667085",
+                font=("Segoe UI", 9), wraplength=760, justify="left"
+            ).pack(anchor="w", pady=(0, 7))
+            return caja
+
+        # ETAPA 1: preparar relaciones académicas y disponibilidad.
+        tk.Label(
+            preparar,
+            text="Antes de generar horarios, completa las relaciones necesarias.",
+            font=("Segoe UI", 11, "bold")
+        ).pack(anchor="w", pady=(0, 5))
+        tk.Label(
+            preparar,
+            text="Realiza estas operaciones cuando registres nuevos datos o necesites corregir una relación.",
+            foreground="#667085"
+        ).pack(anchor="w", pady=(0, 8))
+
+        relacion = seccion(
+            preparar, "A. Carrera y materias",
+            "Selecciona una carrera y marca todas las materias que pertenecen a ella. "
+            "Puedes elegir varias con Ctrl o Shift."
+        )
+        self.cmb_carrera = self._combo(relacion, "Carrera")
+        ttk.Label(relacion, text="Semestre:").pack(anchor="w", pady=(7, 3))
+        self.cmb_nivel_carrera = ttk.Combobox(relacion, state="readonly", width=12,
+            values=[f"{n}° semestre" for n in range(1, 9)])
+        self.cmb_nivel_carrera.set("1° semestre")
+        self.cmb_nivel_carrera.pack(anchor="w")
+        self.cmb_nivel_carrera.bind("<<ComboboxSelected>>", self._filtrar_materias_carrera)
+        ttk.Label(relacion, text="Materias del semestre seleccionado:").pack(anchor="w", pady=(7, 3))
+        lista_frame_carrera = ttk.Frame(relacion)
+        lista_frame_carrera.pack(fill="x")
+        self.lista_materias_carrera = tk.Listbox(
+            lista_frame_carrera, selectmode=tk.EXTENDED, height=7,
+            exportselection=False, font=("Segoe UI", 9)
+        )
+        barra_lista_carrera = ttk.Scrollbar(
+            lista_frame_carrera, orient="vertical",
+            command=self.lista_materias_carrera.yview
+        )
+        self.lista_materias_carrera.configure(
+            yscrollcommand=barra_lista_carrera.set
+        )
+        self.lista_materias_carrera.pack(side="left", fill="x", expand=True)
+        barra_lista_carrera.pack(side="right", fill="y")
         ttk.Button(
-            frame, text="Cargar datos de prueba de TI",
-            command=self._cargar_datos_demo
-        ).pack(anchor="w", pady=(0, 14))
-        # Dos columnas para que todas las opciones se vean en pantallas pequeñas.
-        columnas = ttk.Frame(frame)
-        columnas.pack(fill="x")
-        columnas.columnconfigure((0, 1), weight=1, uniform="col")
-        izq, der = ttk.Frame(columnas), ttk.Frame(columnas)
-        izq.grid(row=0, column=0, sticky="new", padx=(0, 18))
-        der.grid(row=0, column=1, sticky="new")
-        self.cmb_carrera = self._combo(izq, "Carrera")
-        self.cmb_materia = self._combo(izq, "Materia")
-        ttk.Button(izq, text="Vincular materia con carrera", command=self._vincular_materia).pack(anchor="w", pady=(0, 6))
-        self.cmb_estudiante_c = self._combo(izq, "Estudiante")
-        ttk.Button(izq, text="Inscribir estudiante en la carrera", command=self._inscribir_carrera).pack(anchor="w", pady=(0, 15))
-        ttk.Separator(izq).pack(fill="x", pady=8)
-        self.cmb_materia_prof = self._combo(izq, "Materia")
-        self.cmb_profesor = self._combo(izq, "Profesor")
-        ttk.Button(izq, text="Asignar profesor a materia", command=self._asignar_profesor).pack(anchor="w", pady=(0, 15))
-        ttk.Separator(izq).pack(fill="x", pady=8)
-        self.cmb_profesor_d = self._combo(izq, "Profesor")
-        self.cmb_franja_d = self._combo(izq, "Franja")
-        ttk.Button(izq, text="Marcar disponibilidad del profesor", command=self._marcar_disponibilidad).pack(anchor="w")
-        ttk.Separator(izq).pack(fill="x", pady=8)
-        self.cmb_horario = self._combo(der, "Horario libre")
-        self.cmb_materia_h = self._combo(der, "Materia")
-        self.cmb_profesor_h = self._combo(der, "Profesor")
-        self.cmb_aula_h = self._combo(der, "Aula")
-        ttk.Button(der, text="Asignar horario (valida conflictos)", command=self._asignar_horario).pack(anchor="w", pady=(0, 15))
-        ttk.Separator(der).pack(fill="x", pady=8)
-        self.cmb_estudiante = self._combo(der, "Estudiante")
-        self.cmb_materia_e = self._combo(der, "Materia")
-        ttk.Button(der, text="Matricular (asigna horario)", command=self._matricular).pack(anchor="w", pady=(0, 8))
-        ttk.Button(der, text="Matricular todo el nivel automáticamente", command=self._generar_horario_automatico).pack(anchor="w", pady=(0, 8))
-        ttk.Button(der, text="Consultar horario del estudiante", command=self._ver_horario).pack(anchor="w")
-        self.relaciones_info = ttk.Label(frame, text="", justify="left")
-        self.relaciones_info.pack(anchor="w", pady=12)
+            relacion, text="Vincular materias seleccionadas a la carrera",
+            command=self._vincular_materias_seleccionadas
+        ).pack(anchor="w", pady=(7, 0))
+
+        inscripcion = seccion(
+            preparar, "B. Inscripción grupal",
+            "Selecciona la carrera en el apartado anterior. AULORA inscribirá en ella a todos los estudiantes que aún no tengan carrera asignada."
+        )
+        tk.Button(
+            inscripcion, text="INSCRIBIR TODOS LOS ESTUDIANTES SIN CARRERA",
+            command=self._inscribir_grupo_carrera,
+            bg="#1f5b91", fg="white", activebackground="#17466f",
+            activeforeground="white", relief="flat", padx=14, pady=9,
+            font=("Segoe UI", 9, "bold"), cursor="hand2"
+        ).pack(anchor="w", pady=(3, 0))
+
+        docentes = seccion(
+            preparar, "C. Docentes",
+            "Selecciona un profesor una sola vez y marca todas las materias que impartirá."
+        )
+        self.cmb_profesor = self._combo(docentes, "Profesor")
+        ttk.Label(docentes, text="Semestre:").pack(anchor="w", pady=(7, 3))
+        self.cmb_nivel_prof = ttk.Combobox(docentes, state="readonly", width=12,
+            values=[f"{n}° semestre" for n in range(1, 9)])
+        self.cmb_nivel_prof.set("1° semestre")
+        self.cmb_nivel_prof.pack(anchor="w")
+        self.cmb_nivel_prof.bind("<<ComboboxSelected>>", self._filtrar_materias_prof)
+        ttk.Label(docentes, text="Materias del semestre (Ctrl o Shift para varias):").pack(anchor="w", pady=(7, 3))
+        lista_frame = ttk.Frame(docentes)
+        lista_frame.pack(fill="x")
+        self.lista_materias_prof = tk.Listbox(
+            lista_frame, selectmode=tk.EXTENDED, height=6,
+            exportselection=False, font=("Segoe UI", 9)
+        )
+        barra_materias = ttk.Scrollbar(
+            lista_frame, orient="vertical", command=self.lista_materias_prof.yview
+        )
+        self.lista_materias_prof.configure(yscrollcommand=barra_materias.set)
+        self.lista_materias_prof.pack(side="left", fill="x", expand=True)
+        barra_materias.pack(side="right", fill="y")
+        ttk.Button(
+            docentes, text="Asignar profesor a las materias seleccionadas",
+            command=self._asignar_profesor_materias
+        ).pack(anchor="w", pady=(7, 0))
+
+        disponibilidad = seccion(
+            preparar, "D. Disponibilidad",
+            "Selecciona un profesor una sola vez y marca todas las franjas en las que puede enseñar. "
+            "Cada docente puede tener una disponibilidad diferente."
+        )
+        self.cmb_profesor_d = self._combo(disponibilidad, "Profesor")
+        ttk.Label(
+            disponibilidad,
+            text="Franjas disponibles (selecciona varias con Ctrl o Shift):"
+        ).pack(anchor="w", pady=(7, 3))
+        lista_frame_disponibilidad = ttk.Frame(disponibilidad)
+        lista_frame_disponibilidad.pack(fill="x")
+        self.lista_franjas_disponibilidad = tk.Listbox(
+            lista_frame_disponibilidad, selectmode=tk.EXTENDED, height=7,
+            exportselection=False, font=("Segoe UI", 9)
+        )
+        barra_franjas = ttk.Scrollbar(
+            lista_frame_disponibilidad, orient="vertical",
+            command=self.lista_franjas_disponibilidad.yview
+        )
+        self.lista_franjas_disponibilidad.configure(
+            yscrollcommand=barra_franjas.set
+        )
+        self.lista_franjas_disponibilidad.pack(side="left", fill="x", expand=True)
+        barra_franjas.pack(side="right", fill="y")
+        ttk.Button(
+            disponibilidad, text="GUARDAR TODAS LAS FRANJAS SELECCIONADAS",
+            command=self._marcar_disponibilidades
+        ).pack(anchor="w", pady=(7, 0))
+
+        # ETAPA 2: generación automática como acción principal.
+        tk.Label(
+            generar, text="Generación automática",
+            font=("Segoe UI", 14, "bold")
+        ).pack(anchor="w", pady=(2, 4))
+        tk.Label(
+            generar,
+            text=("Selecciona un estudiante para identificar su carrera y nivel. "
+                  "AULORA organiza un horario común para el grupo y asigna automáticamente "
+                  "las aulas disponibles que cumplan el tipo y la capacidad requeridos."),
+            foreground="#667085", wraplength=800, justify="left"
+        ).pack(anchor="w", pady=(0, 12))
+
+        grupo = seccion(
+            generar, "Generación automática del grupo",
+            "AULORA utiliza el profesor responsable de cada materia, busca franjas libres "
+            "y elige el aula compatible de menor capacidad que pueda recibir al grupo. "
+            "No necesitas seleccionar un aula para cada clase."
+        )
+        self.cmb_grupo = self._combo(grupo, "Semestre · paralelo · jornada")
+        ttk.Button(grupo, text="Editar una asignación generada",
+                   command=self._editar_asignacion_grupo).pack(anchor="w", pady=(7, 2))
+
+        tk.Button(
+            grupo, text="GENERAR HORARIO DEL PARALELO",
+            command=self._generar_horario_automatico,
+            bg="#1f5b91", fg="white", activebackground="#17466f",
+            activeforeground="white", relief="flat", padx=16, pady=10,
+            font=("Segoe UI", 10, "bold"), cursor="hand2"
+        ).pack(anchor="w", pady=(8, 2))
+
+        manual = ttk.LabelFrame(generar, text="Opciones manuales", padding=12)
+        manual.pack(fill="x", pady=10)
+        ttk.Label(
+            manual,
+            text="Utiliza estas opciones solo si necesitas asignar una franja o matricular a un estudiante individualmente.",
+            wraplength=780
+        ).pack(anchor="w", pady=(0, 8))
+
+        self.cmb_horario = self._combo(manual, "Horario libre")
+        self.cmb_materia_h = self._combo(manual, "Materia")
+        self.cmb_profesor_h = self._combo(manual, "Profesor")
+        self.cmb_materia_h.bind("<<ComboboxSelected>>", self._sugerir_profesor_materia)
+        self.cmb_aula_h = self._combo(manual, "Aula")
+        ttk.Button(manual, text="Asignar horario manualmente y validar",
+                   command=self._asignar_horario).pack(anchor="w", pady=(5, 8))
+
+        ttk.Separator(manual).pack(fill="x", pady=5)
+        self.cmb_estudiante = self._combo(manual, "Estudiante")
+        self.cmb_materia_e = self._combo(manual, "Materia para matrícula")
+        ttk.Button(manual, text="Matricular estudiante seleccionado",
+                   command=self._matricular).pack(anchor="w", pady=(5, 0))
+
+        # ETAPA 3: consulta separada para evitar mezclarla con la generación.
+        tk.Label(
+            consultar, text="Consultar horario semanal",
+            font=("Segoe UI", 14, "bold")
+        ).pack(anchor="w", pady=(4, 5))
+        tk.Label(
+            consultar,
+            text="Selecciona al estudiante cuyo horario deseas revisar. Aquí no se modifican las asignaciones.",
+            foreground="#667085", wraplength=780, justify="left"
+        ).pack(anchor="w", pady=(0, 12))
+        consulta = seccion(consultar, "Estudiante", "AULORA mostrará sus clases distribuidas por día y hora.")
+        self.cmb_estudiante_consulta = self._combo(consulta, "Estudiante")
+        ttk.Button(
+            consulta, text="CONSULTAR HORARIO",
+            command=self._ver_horario_desde_consulta
+        ).pack(anchor="w", pady=(7, 0))
+
+        self.relaciones_info = tk.Label(
+            frame, text="", bg="#f4f7fb", fg="#667085", justify="left"
+        )
+        self.relaciones_info.pack(anchor="w", padx=24, pady=(2, 8))
+
+    def _ver_horario_desde_consulta(self):
+        """Sincroniza la selección de consulta con el método existente."""
+        estudiante = self._objeto_combo(
+            self.cmb_estudiante_consulta, self.estudiantes,
+            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        )
+        if estudiante is None:
+            messagebox.showwarning("Falta estudiante", "Selecciona al estudiante que deseas consultar.")
+            return
+        self.cmb_estudiante.set(
+            f"{estudiante.cedula} - {estudiante.nombre} {estudiante.apellido}"
+        )
+        self._ver_horario()
 
     def _cargar_datos_demo(self):
-        """Carga un conjunto ficticio para probar el primer semestre de TI."""
+        """Carga datos ficticios basados en los ocho niveles de la malla TI 2024."""
         if not messagebox.askyesno(
-            "Cargar demostración",
-            "Se reemplazarán los datos actuales por materias de primer semestre, "
-            "3 estudiantes, 3 profesores, un aula y horarios de prueba. ¿Continuar?"
+            "Cargar malla de demostración",
+            "Se reemplazarán los datos actuales por la malla de Tecnologías de la "
+            "Información de 8 semestres y 45 asignaturas, con estudiantes, docentes, "
+            "aulas y franjas ficticias para pruebas. ¿Continuar?"
         ):
             return
 
@@ -394,66 +883,225 @@ class AuloraApp(tk.Tk):
                     "Ciencias de la Vida y Tecnologías")
         ]
 
-        materias_demo = [
-            Materia(1, "TDI-110", "Tecnologías de la Información", 2.50, 1),
-            Materia(2, "TDI-104-R", "Algoritmos y Programación", 3.33, 1),
-            Materia(3, "PDU-2212", "Física General", 2.00, 1),
-            Materia(4, "PDU-1201", "Álgebra Lineal", 3.00, 1),
-            Materia(5, "9901V01-R22", "Cátedra Alfaro", 2.00, 1),
-            Materia(6, "PDU-5202", "Metodología de la Investigación", 2.50, 1),
+        # Datos académicos transcritos de la malla curricular TI 2024.
+        # Los códigos PRA-LAB-I y PRA-LAB-II son identificadores internos de
+        # demostración: la malla compartida no muestra código para esas prácticas.
+        plan = [
+            (1, "TDI-110", "Tecnologías de la Información", 2.50),
+            (1, "TDI-104-R", "Algoritmos y Programación", 3.33),
+            (1, "PDU-2212", "Física General", 2.00),
+            (1, "PDU-1201", "Álgebra Lineal", 3.00),
+            (1, "9901V01-R22", "Cátedra Alfaro", 2.00),
+            (1, "PDU-5202", "Metodología de la Investigación", 2.50),
+
+            (2, "TDI-302", "Sistemas Operativos", 3.00),
+            (2, "TDI-203", "Estructura de Datos", 3.00),
+            (2, "TDI-204", "Sistemas Eléctricos y Electrónicos", 2.00),
+            (2, "TDI-201", "Matemáticas Discretas", 3.00),
+            (2, "TDI-403", "Interfaces Humano-Computador", 3.00),
+
+            (3, "TDI-404", "Aplicación de Sistemas Operativos", 3.00),
+            (3, "TDI-402", "Análisis y Diseño de Bases de Datos", 3.00),
+            (3, "TDI-304", "Sistemas Digitales", 3.00),
+            (3, "TDI-303", "Programación Orientada a Objetos", 3.33),
+            (3, "TDI-406", "Ingeniería de Requisitos", 2.50),
+
+            (4, "TDI-405", "Sistemas de Comunicaciones", 2.00),
+            (4, "TDI-504-R", "Gestión de Bases de Datos", 3.33),
+            (4, "PDU-1209", "Estadística y Probabilidad", 2.00),
+            (4, "TDI-704", "Gobierno de Tecnologías de la Información", 2.00),
+            (4, "TDI-506", "Ingeniería de Software I", 2.50),
+            (4, "TDI-1004", "Deontología Profesional", 2.00),
+
+            (5, "TDI-505", "Redes de Computadoras", 3.00),
+            (5, "TDI-604", "Minería de Datos", 3.00),
+            (5, "TDI-503", "Aplicaciones Web I", 3.00),
+            (5, "TDI-803", "Gestión de Proyectos de Tecnologías de la Información", 2.33),
+            (5, "TDI-605", "Ingeniería de Software II", 2.50),
+
+            (6, "TDI-602", "Tecnologías de Conmutación y Enrutamiento", 2.00),
+            (6, "TDI-703", "Inteligencia de Negocios", 2.00),
+            (6, "TDI-610", "Aplicaciones Web II", 3.00),
+            (6, "TDI-702AC", "Seguridad de la Información", 2.00),
+            (6, "TDI-705", "Sistemas Corporativos de Gestión", 2.00),
+            (6, "FIP-6302-1", "Prácticas de Servicio Comunitario", 2.50),
+
+            (7, "TDI-706", "Administración de Servidores", 2.50),
+            (7, "TDI-802", "Inteligencia Artificial", 2.00),
+            (7, "TDI-710", "Aplicaciones Móviles", 3.00),
+            (7, "TDI-904", "Auditoría de Seguridad de la Información", 2.00),
+            (7, "TDI-902", "Trabajo de Integración Curricular: Fase de Diseño", 4.00),
+            (7, "PRA-LAB-I", "Prácticas Laborales I", 3.75),
+
+            (8, "TDI-810", "Sistemas Distribuidos", 3.00),
+            (8, "TDI-1001", "Integración de Sistemas y Plataformas", 3.00),
+            (8, "TDI-1003", "Tecnologías de Información Emergentes", 2.00),
+            (8, "TDI-902-R", "Informática Forense", 3.00),
+            (8, "TDI-902-I", "Trabajo de Integración Curricular: Fase de Resultados e Informe", 3.92),
+            (8, "PRA-LAB-II", "Prácticas Laborales II", 2.50),
         ]
-        self.materias = materias_demo
+
+        self.materias = [
+            Materia(indice, codigo, nombre, creditos, nivel)
+            for indice, (nivel, codigo, nombre, creditos) in enumerate(plan, start=1)
+        ]
         for materia in self.materias:
             self.carreras[0].agregar_materia(materia)
 
+        # Docentes de demostración: la malla no contiene asignaciones docentes.
+        docentes_demo = [
+            ("Andrea", "Mendoza", "Programación"),
+            ("Carlos", "Zambrano", "Programación"),
+            ("María", "Cedeño", "Bases de datos"),
+            ("Jorge", "Vera", "Bases de datos"),
+            ("Daniela", "Ponce", "Redes"),
+            ("Luis", "Mora", "Redes"),
+            ("Gabriela", "Loor", "Sistemas operativos"),
+            ("Pedro", "Cevallos", "Sistemas operativos"),
+            ("Sofía", "Delgado", "Matemáticas"),
+            ("Miguel", "Paz", "Matemáticas"),
+            ("Paola", "Bravo", "Ingeniería de software"),
+            ("José", "Mendoza", "Ingeniería de software"),
+            ("Camila", "Reyes", "Seguridad informática"),
+            ("David", "Molina", "Seguridad informática"),
+            ("Valeria", "Alcívar", "Inteligencia artificial"),
+            ("Mateo", "Vera", "Inteligencia artificial"),
+            ("Isabel", "Ponce", "Electrónica"),
+            ("Javier", "Loor", "Electrónica"),
+            ("Emilia", "Cedeño", "Investigación"),
+            ("Samuel", "Bravo", "Investigación"),
+            ("Renata", "Mora", "Gestión TI"),
+            ("Adrián", "Paz", "Gestión TI"),
+            ("Julieta", "Reyes", "Física"),
+            ("Benjamín", "Molina", "Física"),
+            ("Antonella", "Delgado", "Aplicaciones web"),
+            ("Thiago", "Zambrano", "Aplicaciones web"),
+            ("Mariana", "Cevallos", "Auditoría"),
+            ("Nicolás", "Alcívar", "Auditoría"),
+            ("Lucía", "Mendoza", "Sistemas distribuidos"),
+            ("Martín", "Vera", "Sistemas distribuidos"),
+        ]
         self.profesores = [
-            Profesor(1, "1300000001", "Andrea", "Mendoza"),
-            Profesor(2, "1300000002", "Carlos", "Zambrano"),
-            Profesor(3, "1300000003", "María", "Cedeño"),
+            Profesor(i, f"130000{i:04d}", nombre, apellido, especialidad)
+            for i, (nombre, apellido, especialidad) in enumerate(docentes_demo, start=1)
         ]
-        for materia, profesor in zip(
-            self.materias,
-            [self.profesores[0], self.profesores[0],
-             self.profesores[1], self.profesores[1],
-             self.profesores[2], self.profesores[2]]
-        ):
-            materia.asignar_profesor(profesor)
 
-        self.estudiantes = [
-            Estudiante(1, "0990000001", "Sofía", "Vera", 1),
-            Estudiante(2, "0990000002", "Mateo", "Ponce", 1),
-            Estudiante(3, "0990000003", "Valentina", "Loor", 1),
+        def especialidad_para(materia):
+            nombre = materia.nombre.lower()
+            reglas = [
+                (("program", "algoritmo", "estructura de datos", "orientada a objetos"), "Programación"),
+                (("base de datos", "minería de datos"), "Bases de datos"),
+                (("red", "conmutación", "enrutamiento", "comunicaciones"), "Redes"),
+                (("sistema operativo", "servidor"), "Sistemas operativos"),
+                (("álgebra", "matemática", "estadística", "discreta"), "Matemáticas"),
+                (("software", "requisitos", "interfaces"), "Ingeniería de software"),
+                (("seguridad", "forense", "auditoría"), "Seguridad informática"),
+                (("inteligencia artificial", "inteligencia de negocios"), "Inteligencia artificial"),
+                (("física", "electrónicos", "digitales"), "Electrónica"),
+                (("investigación", "metodología"), "Investigación"),
+                (("gobierno", "gestión", "proyectos", "deontología"), "Gestión TI"),
+                (("web", "móviles", "emergentes"), "Aplicaciones web"),
+                (("distribuidos", "integración", "plataformas"), "Sistemas distribuidos"),
+            ]
+            return next((area for palabras, area in reglas if any(p in nombre for p in palabras)), "Gestión TI")
+
+        for indice, materia in enumerate(self.materias):
+            area = especialidad_para(materia)
+            candidatos = [p for p in self.profesores if p.especialidad == area]
+            materia.asignar_profesor(candidatos[indice % len(candidatos)])
+
+        # Tres paralelos por semestre: A matutino, B vespertino y C nocturno.
+        # Cada paralelo posee copias independientes de las materias de la malla,
+        # mientras los docentes y las aulas comparten sus agendas reales.
+        self.grupos = []
+        self.estudiantes = []
+        nombres = [
+            ("Sofía", "Vera"), ("Mateo", "Ponce"), ("Valentina", "Loor"),
+            ("Ismael", "Mendoza"), ("Camila", "Reyes"), ("Joaquín", "Mora"),
+            ("Daniela", "Cedeño"), ("Andrés", "Zambrano"), ("Paula", "Bravo"),
+            ("Gabriel", "Delgado"), ("Lucía", "Paz"), ("Martín", "Cevallos"),
+            ("Emilia", "Alcívar"), ("Sebastián", "Molina"), ("Antonella", "Vera"),
         ]
-        for estudiante in self.estudiantes:
-            estudiante.asignar_carrera(self.carreras[0])
-        self.aulas = [Aula(1, "LAB-01", "Laboratorio de TI", 30, "Laboratorio")]
+        id_estudiante = 1
+        id_materia_grupo = 1000
+        for nivel in range(1, 9):
+            materias_base = [m for m in self.materias if m.nivel == nivel]
+            for paralelo in ("A", "B", "C"):
+                estudiantes_grupo = []
+                for numero in range(30):
+                    nombre, apellido = nombres[numero % len(nombres)]
+                    estudiante = Estudiante(
+                        id_estudiante, f"099{id_estudiante:07d}",
+                        nombre, f"{apellido}{numero // len(nombres) + 1}",
+                        nivel, paralelo, GrupoAcademico.JORNADAS[paralelo]
+                    )
+                    estudiante.asignar_carrera(self.carreras[0])
+                    estudiantes_grupo.append(estudiante)
+                    self.estudiantes.append(estudiante)
+                    id_estudiante += 1
 
-        # 30 franjas de una hora: de lunes a viernes, de 07:00 a 13:00.
-        dias = list(DIAS[:5])
-        franjas = [
-            ("07:00", "08:00"), ("08:00", "09:00"),
-            ("09:00", "10:00"), ("10:00", "11:00"),
-            ("11:00", "12:00"), ("12:00", "13:00"),
+                materias_grupo = []
+                for base in materias_base:
+                    copia = Materia(
+                        id_materia_grupo, base.codigo, base.nombre,
+                        base.creditos, base.nivel, base.tipo_aula
+                    )
+                    copia.asignar_profesor(base.profesor)
+                    materias_grupo.append(copia)
+                    id_materia_grupo += 1
+
+                grupo = GrupoAcademico(
+                    self.carreras[0], nivel, paralelo,
+                    estudiantes_grupo, materias_grupo
+                )
+                self.grupos.append(grupo)
+
+        # Aulas de prueba distribuidas entre teoría y laboratorios.
+        self.aulas = []
+        for i in range(1, 13):
+            self.aulas.append(
+                Aula(i, f"A-{100+i}", f"Aula de teoría {100+i}", 40, "Teoría")
+            )
+        for i in range(1, 7):
+            self.aulas.append(
+                Aula(12+i, f"LAB-{i:02d}", f"Laboratorio {i:02d}", 35, "Laboratorio")
+            )
+
+        # Franjas base: lunes a sábado, con jornadas matutina, vespertina y nocturna.
+        franjas_dia = [
+            ("07:00", "08:00"), ("08:00", "09:00"), ("09:00", "10:00"),
+            ("10:00", "11:00"), ("11:00", "12:00"),
+            ("13:00", "14:00"), ("14:00", "15:00"), ("15:00", "16:00"),
+            ("16:00", "17:00"), ("17:00", "18:00"),
+            ("18:00", "19:00"), ("19:00", "20:00"),
+            ("20:00", "21:00"), ("21:00", "22:00"),
         ]
         self.horarios = [
             self.fabrica.crear(
-                indice + 1, dias[indice // 6], *franjas[indice % 6]
+                indice + 1, DIAS[indice // len(franjas_dia)],
+                *franjas_dia[indice % len(franjas_dia)]
             )
-            for indice in range(30)
+            for indice in range(6 * len(franjas_dia))
         ]
+
         self.historial = []
         self._guardar()
         self._refrescar_todo()
         self._registrar_cambio(
-            "Carga de demostración", "Datos de TI",
-            "6 materias, 3 estudiantes, 3 profesores y 30 horarios",
+            "Carga de demostración", "Malla TI 2024",
+            "8 semestres, 45 asignaturas, 24 paralelos, 720 estudiantes, "
+            "18 aulas y franjas para tres jornadas",
             AuloraApp, "_cargar_datos_demo",
-            "Datos ficticios de primer semestre cargados para pruebas"
+            "Datos de prueba basados en la malla curricular TI 2024; "
+            "personas, aulas y franjas son ficticias"
         )
         messagebox.showinfo(
-            "Datos cargados",
-            "Se cargaron las 6 materias de primer semestre, 3 estudiantes, "
-            "3 profesores, un aula y 30 horarios libres."
+            "Malla de demostración cargada",
+            "Se cargaron los 8 semestres y 45 asignaturas de la malla TI 2024.\\n"
+            "También se crearon 24 paralelos, 720 estudiantes, 30 docentes "
+            "ficticios, 18 aulas y franjas para tres jornadas.\\n\\n"
+            "Las asignaciones de docentes y los recursos son datos de prueba, "
+            "no información oficial de la ULEAM."
         )
 
     def _combo(self, parent, etiqueta):
@@ -473,28 +1121,95 @@ class AuloraApp(tk.Tk):
             if hasattr(self, combo):
                 getattr(self, combo)["values"] = [formato(o) for o in lista]
         llenar("cmb_carrera", self.carreras, lambda o: f"{o.codigo} - {o.nombre}")
-        llenar("cmb_materia", self.materias, lambda o: f"{o.codigo} - {o.nombre}")
-        llenar("cmb_materia_prof", self.materias, lambda o: f"{o.codigo} - {o.nombre}")
+        llenar("cmb_grupo", self.grupos, lambda o: o.nombre)
+        if hasattr(self, "lista_materias_carrera"):
+            self._filtrar_materias_carrera()
         llenar("cmb_profesor", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
+        if hasattr(self, "lista_materias_prof"):
+            self._filtrar_materias_prof()
         llenar("cmb_horario", [h for h in self.horarios if h.estado == "Libre"], str)
         llenar("cmb_materia_h", self.materias, lambda o: f"{o.codigo} - {o.nombre}")
         llenar("cmb_profesor_h", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
         llenar("cmb_aula_h", self.aulas, lambda o: f"{o.codigo} - {o.nombre}")
         llenar("cmb_estudiante", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
+        llenar("cmb_estudiante_consulta", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_estudiante_c", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_profesor_d", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
-        llenar("cmb_franja_d", self.horarios, self._franja)
+        if hasattr(self, "lista_franjas_disponibilidad"):
+            seleccionadas = {
+                self.lista_franjas_disponibilidad.get(i)
+                for i in self.lista_franjas_disponibilidad.curselection()
+            }
+            self.lista_franjas_disponibilidad.delete(0, "end")
+            for franja in self._franjas_base():
+                etiqueta = self._franja(franja)
+                self.lista_franjas_disponibilidad.insert("end", etiqueta)
+                if etiqueta in seleccionadas:
+                    self.lista_franjas_disponibilidad.selection_set("end")
         llenar("cmb_materia_e", self.materias, lambda o: f"{o.codigo} - {o.nombre}")
         if hasattr(self, "relaciones_info"):
             self.relaciones_info.config(text=f"Carreras: {len(self.carreras)}   Materias: {len(self.materias)}   Profesores: {len(self.profesores)}   Aulas: {len(self.aulas)}   Estudiantes: {len(self.estudiantes)}   Horarios: {len(self.horarios)}")
 
-    def _vincular_materia(self):
-        carrera = self._objeto_combo(self.cmb_carrera, self.carreras, lambda o: f"{o.codigo} - {o.nombre}")
-        materia = self._objeto_combo(self.cmb_materia, self.materias, lambda o: f"{o.codigo} - {o.nombre}")
-        if not carrera or not materia:
-            messagebox.showwarning("Faltan datos", "Selecciona una carrera y una materia."); return
-        carrera.agregar_materia(materia)
-        self._registrar_cambio("Vinculación", "Carrera-Materia", f"{carrera.nombre} ← {materia.nombre}", Carrera, "agregar_materia", "Se agregó una materia a una carrera")
+    def _materias_del_semestre(self, combo):
+        """Devuelve las materias del semestre elegido."""
+        nivel = int(combo.get().split("°")[0]) if combo.get() else 1
+        return [materia for materia in self.materias if materia.nivel == nivel]
+
+    def _filtrar_materias_carrera(self, _evento=None):
+        self.lista_materias_carrera.delete(0, "end")
+        for materia in self._materias_del_semestre(self.cmb_nivel_carrera):
+            self.lista_materias_carrera.insert("end", f"{materia.codigo} - {materia.nombre}")
+
+    def _filtrar_materias_prof(self, _evento=None):
+        self.lista_materias_prof.delete(0, "end")
+        for materia in self._materias_del_semestre(self.cmb_nivel_prof):
+            self.lista_materias_prof.insert("end", f"{materia.codigo} - {materia.nombre}")
+    def _vincular_materias_seleccionadas(self):
+        """Vincula varias materias a una carrera en una sola operación."""
+        carrera = self._objeto_combo(
+            self.cmb_carrera, self.carreras,
+            lambda o: f"{o.codigo} - {o.nombre}"
+        )
+        indices = self.lista_materias_carrera.curselection()
+        if carrera is None or not indices:
+            messagebox.showwarning(
+                "Faltan datos",
+                "Selecciona una carrera y al menos una materia."
+            )
+            return
+
+        materias_semestre = self._materias_del_semestre(self.cmb_nivel_carrera)
+        materias = [materias_semestre[i] for i in indices]
+        nuevas = [
+            materia for materia in materias
+            if materia not in carrera.consultar_materias()
+        ]
+        if not nuevas:
+            messagebox.showinfo(
+                "Sin cambios", "Las materias seleccionadas ya pertenecen a esa carrera."
+            )
+            return
+
+        if not messagebox.askyesno(
+            "Confirmar vinculación",
+            f"¿Vincular {len(nuevas)} materias a {carrera.nombre}?"
+        ):
+            return
+
+        for materia in nuevas:
+            carrera.agregar_materia(materia)
+
+        nombres = ", ".join(materia.nombre for materia in nuevas)
+        self._registrar_cambio(
+            "Vinculación grupal", "Carrera-Materias",
+            f"{carrera.nombre}: {nombres}",
+            Carrera, "agregar_materia",
+            f"Se vincularon {len(nuevas)} materias a la carrera"
+        )
+        messagebox.showinfo(
+            "Vinculación completada",
+            f"Se vincularon {len(nuevas)} materias a {carrera.nombre}."
+        )
 
     @staticmethod
     def _franja(horario):
@@ -512,16 +1227,108 @@ class AuloraApp(tk.Tk):
         self._registrar_cambio("Inscripción", "Estudiante-Carrera", f"{estudiante.nombre} → {carrera.nombre}",
                                Estudiante, "asignar_carrera", "El estudiante pertenece a la carrera")
 
-    def _marcar_disponibilidad(self):
-        profesor = self._objeto_combo(self.cmb_profesor_d, self.profesores, lambda o: f"{o.nombre} {o.apellido}")
-        franja = self._objeto_combo(self.cmb_franja_d, self.horarios, self._franja)
-        if not profesor or not franja:
-            messagebox.showwarning("Faltan datos", "Selecciona un profesor y una franja."); return
-        profesor.agregar_disponibilidad(franja.dia_semana, franja.hora_inicio, franja.hora_fin)
-        self._registrar_cambio("Disponibilidad", "Profesor", f"{profesor.nombre}: {self._franja(franja)}",
-                               Profesor, "agregar_disponibilidad", "Solo dictará dentro de sus franjas marcadas")
-        messagebox.showinfo("Disponibilidad", "\n".join(
-            f"{d} {i}-{f}" for d, i, f in profesor.disponibilidad))
+    def _inscribir_grupo_carrera(self):
+        """Inscribe de una vez a todos los estudiantes que aún no tienen carrera."""
+        carrera = self._objeto_combo(
+            self.cmb_carrera, self.carreras,
+            lambda o: f"{o.codigo} - {o.nombre}"
+        )
+        if carrera is None:
+            messagebox.showwarning("Falta carrera", "Selecciona primero la carrera.")
+            return
+
+        pendientes = [e for e in self.estudiantes if e.carrera is None]
+        if not pendientes:
+            messagebox.showinfo(
+                "Sin estudiantes pendientes",
+                "Todos los estudiantes ya tienen una carrera asignada."
+            )
+            return
+
+        if not messagebox.askyesno(
+            "Confirmar inscripción grupal",
+            f"Se inscribirán {len(pendientes)} estudiantes sin carrera en "
+            f"{carrera.nombre}. Los estudiantes que ya pertenecen a otra carrera "
+            "no serán modificados. ¿Deseas continuar?"
+        ):
+            return
+
+        inscritos = []
+        errores = []
+        for estudiante in pendientes:
+            try:
+                estudiante.asignar_carrera(carrera)
+                inscritos.append(estudiante)
+            except ValueError as error:
+                errores.append(f"{estudiante.nombre} {estudiante.apellido}: {error}")
+
+        if inscritos:
+            self._registrar_cambio(
+                "Inscripción grupal", "Estudiantes",
+                f"{len(inscritos)} estudiantes → {carrera.nombre}",
+                Estudiante, "asignar_carrera",
+                "Inscripción masiva de estudiantes que no tenían carrera"
+            )
+        self._refrescar_relaciones()
+        self._refrescar_inicio()
+
+        mensaje = f"Estudiantes inscritos: {len(inscritos)}"
+        if errores:
+            mensaje += "\n\nNo se pudieron inscribir:\n" + "\n".join(errores)
+        messagebox.showinfo("Resultado de inscripción", mensaje)
+
+    def _marcar_disponibilidades(self):
+        """Registra varias franjas disponibles para un docente en una operación."""
+        profesor = self._objeto_combo(
+            self.cmb_profesor_d, self.profesores,
+            lambda o: f"{o.nombre} {o.apellido}"
+        )
+        indices = self.lista_franjas_disponibilidad.curselection()
+        if profesor is None or not indices:
+            messagebox.showwarning(
+                "Faltan datos",
+                "Selecciona un profesor y al menos una franja."
+            )
+            return
+
+        base = self._franjas_base()
+        franjas = [base[i] for i in indices]
+        nuevas = [
+            franja for franja in franjas
+            if (franja.dia_semana, franja.hora_inicio, franja.hora_fin)
+            not in profesor.disponibilidad
+        ]
+        if not nuevas:
+            messagebox.showinfo(
+                "Sin cambios",
+                "El profesor ya tiene registradas todas las franjas seleccionadas."
+            )
+            return
+
+        if not messagebox.askyesno(
+            "Confirmar disponibilidad",
+            f"¿Registrar {len(nuevas)} franjas para "
+            f"{profesor.nombre} {profesor.apellido}?"
+        ):
+            return
+
+        for franja in nuevas:
+            profesor.agregar_disponibilidad(
+                franja.dia_semana, franja.hora_inicio, franja.hora_fin
+            )
+
+        detalle = "\\n".join(self._franja(franja) for franja in nuevas)
+        self._registrar_cambio(
+            "Disponibilidad grupal", "Profesor",
+            f"{profesor.nombre} {profesor.apellido}: {detalle}",
+            Profesor, "agregar_disponibilidad",
+            f"Se registraron {len(nuevas)} franjas de disponibilidad"
+        )
+        messagebox.showinfo(
+            "Disponibilidad guardada",
+            f"Se registraron {len(nuevas)} franjas para "
+            f"{profesor.nombre} {profesor.apellido}."
+        )
 
     def _ver_horario(self):
         """Muestra el horario semanal del estudiante directamente en Tkinter."""
@@ -597,10 +1404,11 @@ class AuloraApp(tk.Tk):
                     None
                 )
                 if clase:
+                    nombre_profesor = f"{clase.profesor.nombre} {clase.profesor.apellido}"
+                    inicial_apellido = nombre_profesor.split()[-1][0] + "." if nombre_profesor.split() else ""
                     contenido = (
-                        f"{clase.materia.codigo} · {clase.materia.nombre}\\n"
-                        f"Profesor: {clase.profesor.nombre} {clase.profesor.apellido}\\n"
-                        f"Aula: {clase.aula.codigo}"
+                        f"{clase.materia.codigo} · {clase.materia.nombre} · "
+                        f"{clase.profesor.nombre} {inicial_apellido} · {clase.aula.codigo}"
                     )
                 else:
                     contenido = "—"
@@ -658,6 +1466,68 @@ class AuloraApp(tk.Tk):
             return
         self._registrar_cambio("Asignación", "Materia-Profesor", f"{materia.nombre} ← {profesor.nombre}", Materia, "asignar_profesor", "Se cambió el docente responsable")
 
+    def _asignar_profesor_materias(self):
+        """Asigna un docente a varias materias seleccionadas en una sola operación."""
+        profesor = self._objeto_combo(
+            self.cmb_profesor, self.profesores,
+            lambda o: f"{o.nombre} {o.apellido}"
+        )
+        indices = self.lista_materias_prof.curselection()
+        if profesor is None or not indices:
+            messagebox.showwarning(
+                "Faltan datos",
+                "Selecciona un profesor y al menos una materia."
+            )
+            return
+
+        materias_semestre = self._materias_del_semestre(self.cmb_nivel_prof)
+        materias = [materias_semestre[i] for i in indices]
+        bloqueadas = [
+            m.nombre for m in materias
+            if m.horarios and m.profesor is not profesor
+        ]
+        if bloqueadas:
+            messagebox.showwarning(
+                "No se puede cambiar el docente",
+                "Primero libera los horarios de estas materias:\\n"
+                + "\\n".join(bloqueadas)
+            )
+            return
+
+        if not messagebox.askyesno(
+            "Confirmar asignación",
+            f"¿Asignar a {profesor.nombre} {profesor.apellido} "
+            f"{len(materias)} materia(s)?"
+        ):
+            return
+
+        for materia in materias:
+            materia.asignar_profesor(profesor)
+
+        nombres = ", ".join(m.nombre for m in materias)
+        self._registrar_cambio(
+            "Asignación grupal", "Materias-Profesor",
+            f"{profesor.nombre} {profesor.apellido}: {nombres}",
+            Materia, "asignar_profesor",
+            f"Se asignó un mismo docente a {len(materias)} materias"
+        )
+        messagebox.showinfo(
+            "Asignación completada",
+            f"Se asignaron {len(materias)} materias a "
+            f"{profesor.nombre} {profesor.apellido}."
+        )
+
+    def _sugerir_profesor_materia(self, _evento=None):
+        """Selecciona automáticamente al docente responsable de la materia."""
+        materia = self._objeto_combo(
+            self.cmb_materia_h, self.materias,
+            lambda o: f"{o.codigo} - {o.nombre}"
+        )
+        if materia is not None and materia.profesor is not None:
+            self.cmb_profesor_h.set(
+                f"{materia.profesor.nombre} {materia.profesor.apellido}"
+            )
+
     def _asignar_horario(self):
         horario = self._objeto_combo(self.cmb_horario, [h for h in self.horarios if h.estado == "Libre"], str)
         materia = self._objeto_combo(self.cmb_materia_h, self.materias, lambda o: f"{o.codigo} - {o.nombre}")
@@ -665,6 +1535,15 @@ class AuloraApp(tk.Tk):
         aula = self._objeto_combo(self.cmb_aula_h, self.aulas, lambda o: f"{o.codigo} - {o.nombre}")
         if not all((horario, materia, profesor, aula)):
             messagebox.showwarning("Faltan datos", "Selecciona horario, materia, profesor y aula."); return
+        if materia.profesor is not None and materia.profesor is not profesor:
+            responsable = f"{materia.profesor.nombre} {materia.profesor.apellido}"
+            messagebox.showwarning(
+                "Docente incorrecto",
+                f"La materia {materia.nombre} está asignada a {responsable}. "
+                "Selecciona ese docente para continuar."
+            )
+            self.cmb_profesor_h.set(responsable)
+            return
         try:
             resultado = self.sistema.asignar_horario(horario, materia, profesor, aula)
             if not resultado:
@@ -683,74 +1562,210 @@ class AuloraApp(tk.Tk):
         if not estudiante or not materia:
             messagebox.showwarning("Faltan datos", "Selecciona estudiante y materia."); return
         # La matrícula asigna la franja y el aula sin pasos adicionales.
-        resultado = self.sistema.matricular(estudiante, materia, self.horarios, self.aulas)
+        # Si pertenece a un paralelo, usa la materia y la jornada de su grupo.
+        horarios = self.horarios
+        grupo = next((g for g in self.grupos if estudiante in g.estudiantes), None)
+        if grupo is not None:
+            materia = next((m for m in grupo.materias if m.codigo == materia.codigo), materia)
+            horarios = [h for h in grupo.horarios] + self._franjas_de_jornada(grupo.jornada)
+        resultado = self.sistema.matricular(estudiante, materia, horarios, self.aulas)
         if resultado["pendientes"]:
             messagebox.showerror("Matrícula rechazada", resultado["pendientes"][0][1]); return
         franjas = ", ".join(f"{h.dia_semana} {h.hora_inicio}" for _, h, _ in resultado["asignados"])
         self._registrar_cambio("Matrícula", "Estudiante-Materia",
                                f"{estudiante.nombre} → {materia.nombre} | {franjas}",
                                SistemaAulora, "matricular", "Matrícula con horario asignado automáticamente")
+        for _, horario, _ in resultado["asignados"]:
+            if horario not in self.horarios:
+                self.horarios.append(horario)
+        self._guardar()
         self._refrescar("Horarios")
         self._refrescar_relaciones()
         self._ver_horario()
+
+    def _editar_asignacion_grupo(self):
+        """Edita día, hora, docente o aula de una clase del paralelo."""
+        grupo = next((g for g in self.grupos if g.nombre == self.cmb_grupo.get()), None)
+        if grupo is None:
+            messagebox.showwarning("Falta grupo", "Selecciona un paralelo.")
+            return
+        asignaciones = [h for h in grupo.horarios if h.estado == "Asignado" and h.materia]
+        if not asignaciones:
+            messagebox.showinfo("Sin clases", "Primero genera el horario de este paralelo.")
+            return
+
+        ventana = tk.Toplevel(self)
+        ventana.title("Editar asignaciones - " + grupo.nombre)
+        ventana.geometry("900x590")
+        ventana.minsize(760, 480)
+        ttk.Label(ventana, text="Editar horario de " + grupo.nombre,
+                  font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=14, pady=12)
+        columnas = ("dia", "hora", "materia", "profesor", "aula")
+        tabla = ttk.Treeview(ventana, columns=columnas, show="headings", height=9)
+        for col, titulo, ancho in (
+            ("dia", "Día", 90), ("hora", "Hora", 110),
+            ("materia", "Materia", 250), ("profesor", "Profesor", 190),
+            ("aula", "Aula", 130)
+        ):
+            tabla.heading(col, text=titulo)
+            tabla.column(col, width=ancho, anchor="w")
+        tabla.pack(fill="both", expand=True, padx=14, pady=(0, 12))
+        por_id = {}
+        for indice, h in enumerate(asignaciones):
+            iid = str(indice)
+            por_id[iid] = h
+            tabla.insert("", "end", iid=iid, values=(
+                h.dia_semana, h.hora_inicio + "-" + h.hora_fin, h.materia.nombre,
+                h.profesor.nombre + " " + h.profesor.apellido, h.aula.codigo))
+
+        editor = ttk.LabelFrame(ventana, text="Modificar clase (el cambio de docente se aplica a toda la materia)", padding=12)
+        editor.pack(fill="x", padx=14, pady=(0, 12))
+        fila = ttk.Frame(editor)
+        fila.pack(fill="x")
+        ttk.Label(fila, text="Día").grid(row=0, column=0, sticky="w")
+        dia = ttk.Combobox(fila, state="readonly", values=DIAS, width=12)
+        dia.grid(row=1, column=0, padx=(0, 8), sticky="ew")
+        ttk.Label(fila, text="Hora inicio").grid(row=0, column=1, sticky="w")
+        inicio = ttk.Entry(fila, width=9)
+        inicio.grid(row=1, column=1, padx=(0, 8), sticky="ew")
+        ttk.Label(fila, text="Hora fin").grid(row=0, column=2, sticky="w")
+        fin = ttk.Entry(fila, width=9)
+        fin.grid(row=1, column=2, padx=(0, 8), sticky="ew")
+        ttk.Label(fila, text="Docente responsable").grid(row=0, column=3, sticky="w")
+        nombres_docentes = [p.nombre + " " + p.apellido for p in self.profesores]
+        profesor = ttk.Combobox(fila, state="readonly", values=nombres_docentes, width=23)
+        profesor.grid(row=1, column=3, padx=(0, 8), sticky="ew")
+        ttk.Label(fila, text="Aula").grid(row=0, column=4, sticky="w")
+        nombres_aulas = [a.codigo + " - " + a.nombre for a in self.aulas]
+        aula = ttk.Combobox(fila, state="readonly", values=nombres_aulas, width=18)
+        aula.grid(row=1, column=4, sticky="ew")
+        for columna in range(5):
+            fila.columnconfigure(columna, weight=1)
+        seleccion = {"horario": None}
+
+        def cargar(_evento=None):
+            ids = tabla.selection()
+            if not ids:
+                return
+            actual = por_id[ids[0]]
+            seleccion["horario"] = actual
+            dia.set(actual.dia_semana)
+            inicio.delete(0, "end")
+            inicio.insert(0, actual.hora_inicio)
+            fin.delete(0, "end")
+            fin.insert(0, actual.hora_fin)
+            profesor.set(actual.profesor.nombre + " " + actual.profesor.apellido)
+            aula.set(actual.aula.codigo + " - " + actual.aula.nombre)
+        tabla.bind("<<TreeviewSelect>>", cargar)
+
+        def guardar():
+            actual = seleccion["horario"]
+            if actual is None:
+                messagebox.showwarning("Selecciona una clase", "Elige una fila.", parent=ventana)
+                return
+            docente = next((p for p in self.profesores
+                            if p.nombre + " " + p.apellido == profesor.get()), None)
+            espacio = next((a for a in self.aulas
+                            if a.codigo + " - " + a.nombre == aula.get()), None)
+            if not dia.get() or docente is None or espacio is None:
+                messagebox.showwarning("Datos incompletos", "Completa todos los campos.", parent=ventana)
+                return
+            try:
+                correcto = self.sistema.editar_horario(
+                    actual, dia.get(), inicio.get().strip(), fin.get().strip(), docente, espacio)
+                if not correcto:
+                    messagebox.showerror("Cambio rechazado",
+                        "Hay un conflicto o se incumple una regla. La asignación anterior se conservó.",
+                        parent=ventana)
+                    return
+                self._registrar_cambio("Edición manual", "Horario",
+                    grupo.nombre + " | " + actual.materia.nombre + " | " + str(actual),
+                    SistemaAulora, "editar_horario",
+                    "Cambio validado de día, hora, docente o aula")
+                self._guardar()
+                for iid, h in por_id.items():
+                    tabla.item(iid, values=(
+                        h.dia_semana, h.hora_inicio + "-" + h.hora_fin, h.materia.nombre,
+                        h.profesor.nombre + " " + h.profesor.apellido, h.aula.codigo))
+                self._refrescar("Horarios")
+                self._refrescar_relaciones()
+                self._refrescar_historial()
+                messagebox.showinfo("Guardado", "La asignación se actualizó correctamente.", parent=ventana)
+            except (ValueError, RuntimeError) as error:
+                messagebox.showerror("No se pudo editar", str(error), parent=ventana)
+
+        ttk.Button(editor, text="Guardar cambios y validar", command=guardar).pack(anchor="e", pady=(10, 0))
+        tabla.selection_set("0")
+        cargar()
 
     def _generar_horario_automatico(self):
-        estudiante = self._objeto_combo(
-            self.cmb_estudiante, self.estudiantes,
-            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        """Genera el horario del paralelo seleccionado, no de un estudiante."""
+        grupo = next(
+            (g for g in self.grupos if g.nombre == self.cmb_grupo.get()), None
         )
-        if estudiante is None:
-            messagebox.showwarning("Falta estudiante", "Selecciona un estudiante.")
+        if grupo is None:
+            messagebox.showwarning("Falta grupo", "Selecciona semestre y paralelo.")
             return
 
-        # Se proponen las materias del mismo nivel que todavía no cursa.
-        materias = [
-            materia for materia in self.materias
-            if materia.nivel == estudiante.nivel
-            and (estudiante.carrera is None
-                 or materia in estudiante.carrera.consultar_materias())
-            and materia not in estudiante.materias
-        ]
-        if not materias:
-            messagebox.showinfo(
-                "Sin materias", "No hay materias pendientes para el nivel del estudiante."
-            )
-            return
+        franjas = self._franjas_de_jornada(grupo.jornada)
 
-        resultado = self.sistema.generar_horario_estudiante(
-            estudiante, materias, self.horarios, self.aulas
-        )
+        resultado = self.sistema.generar_horario_grupo(grupo, franjas, self.aulas)
         for materia, horario, aula in resultado["asignados"]:
             self._registrar_cambio(
-                "Asignación automática", "Horario",
-                f"{materia.nombre} | {horario} | {aula.nombre}",
-                SistemaAulora, "generar_horario_estudiante",
-                "Horario generado automáticamente para el estudiante"
+                "Generación por paralelo", "Horario",
+                f"{grupo.nombre} | {materia.nombre} | {horario} | {aula.nombre}",
+                SistemaAulora, "generar_horario_grupo",
+                f"Horario grupal para {len(grupo.estudiantes)} estudiantes"
             )
-
+        self._sincronizar_horarios()
+        self._guardar()
         self._refrescar("Horarios")
         self._refrescar_relaciones()
-
-        asignados = len(resultado["asignados"])  # clases semanales
-        pendientes = len(resultado["pendientes"])
+        self._refrescar_inicio()
+        if not resultado["asignados"] and not resultado["pendientes"]:
+            messagebox.showinfo(
+                "Horario completo",
+                f"{grupo.nombre} ya tiene su horario: {len(grupo.horarios)} clases.")
+            return
         detalle = "\n".join(
-            f"- {materia.nombre}: {motivo}"
+            f"- {materia.nombre if materia else 'Grupo'}: {motivo}"
             for materia, motivo in resultado["pendientes"]
         )
-        mensaje = f"Clases semanales en su horario: {asignados}\nMaterias pendientes: {pendientes}"
+        aulas = sorted({
+            f"{franja.aula.codigo} - {franja.aula.nombre}"
+            for _, franja, _ in resultado["asignados"] if franja.aula
+        })
+        docentes = sorted({
+            f"{materia.nombre}: {materia.profesor.nombre} {materia.profesor.apellido}"
+            for materia, _, _ in resultado["asignados"] if materia.profesor
+        })
+        mensaje = (
+            f"Grupo: {grupo.nombre}\n"
+            f"Jornada: {grupo.jornada}\n"
+            f"Estudiantes: {len(grupo.estudiantes)}\n"
+            f"Franjas asignadas: {len(resultado['asignados'])}\n"
+            f"Materias pendientes: {len(resultado['pendientes'])}"
+        )
+        if aulas:
+            mensaje += "\n\nAulas seleccionadas:\n" + "\n".join(aulas)
+        if docentes:
+            mensaje += "\n\nDocentes responsables:\n" + "\n".join(docentes)
         if detalle:
-            mensaje += f"\n\nPendientes:\n{detalle}"
-        messagebox.showinfo("Generación automática", mensaje)
-        self._ver_horario()
+            mensaje += "\n\nPendientes:\n" + detalle
+        messagebox.showinfo("Resultado de generación", mensaje)
 
     def _crear_historial(self):
-        frame = ttk.Frame(self.tabs, padding=12)
-        self.tabs.add(frame, text="Registro de cambios")
-        ttk.Label(frame, text="Trazabilidad de modificaciones", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(frame, text="Archivo y líneas responsables del cambio; no se reescribe el código fuente.",
-                  style="Sub.TLabel").pack(anchor="w", pady=(2, 10))
+        frame = self.paginas["Historial"]
+        self._encabezado_pagina(
+            frame, "Registro de cambios",
+            "Trazabilidad de las operaciones realizadas en el sistema"
+        )
+        tabla_frame = tk.Frame(frame, bg="white", padx=10, pady=10)
+        tabla_frame.pack(fill="both", expand=True, padx=22, pady=(0, 20))
         cols = ("accion", "entidad", "registro", "archivo", "lineas", "detalle")
-        self.tabla_historial = ttk.Treeview(frame, columns=cols, show="headings")
+        self.tabla_historial = ttk.Treeview(
+            tabla_frame, columns=cols, show="headings"
+        )
         for c, ancho in zip(cols, (105, 120, 180, 210, 110, 300)):
             self.tabla_historial.heading(c, text=c.title())
             self.tabla_historial.column(c, width=ancho, anchor="w")

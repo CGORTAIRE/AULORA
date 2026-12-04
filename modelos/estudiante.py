@@ -4,9 +4,11 @@ from .persona import Persona
 class Estudiante(Persona):
     """Estudiante que cursa materias y consulta su horario."""
 
-    def __init__(self, id_estudiante, cedula, nombre, apellido, nivel):
+    def __init__(self, id_estudiante, cedula, nombre, apellido, nivel, paralelo='A', jornada='Matutina'):
         super().__init__(id_estudiante, cedula, nombre, apellido)
         self.__nivel = nivel
+        self.__paralelo = paralelo
+        self.__jornada = jornada
         self.__materias = []
         self.__carrera = None
 
@@ -23,6 +25,26 @@ class Estudiante(Persona):
         if valor <= 0:
             raise ValueError("El nivel debe ser mayor que 0")
         self.__nivel = valor
+
+    @property
+    def paralelo(self):
+        return self.__paralelo
+
+    @paralelo.setter
+    def paralelo(self, valor):
+        if valor not in ("A", "B", "C"):
+            raise ValueError("El paralelo debe ser A, B o C")
+        self.__paralelo = valor
+
+    @property
+    def jornada(self):
+        return self.__jornada
+
+    @jornada.setter
+    def jornada(self, valor):
+        if valor not in ("Matutina", "Vespertina", "Nocturna"):
+            raise ValueError("Jornada no válida")
+        self.__jornada = valor
 
     @property
     def carrera(self):
@@ -54,7 +76,10 @@ class Estudiante(Persona):
         """Explica por qué no puede matricularse; None si sí puede."""
         if materia in self.__materias:
             return "Ya está matriculado en la materia"
-        if self.__carrera and materia not in self.__carrera.consultar_materias():
+        if self.__carrera and not any(
+            original.codigo == materia.codigo
+            for original in self.__carrera.consultar_materias()
+        ):
             return "La materia no pertenece a su carrera"
         if not materia.tiene_cupo():
             return "El aula no tiene capacidad para más estudiantes"
@@ -87,4 +112,4 @@ class Estudiante(Persona):
         return horarios
 
     def __str__(self):
-        return f"Estudiante({self.nombre} {self.apellido}, nivel {self.nivel})"
+        return f"Estudiante({self.nombre} {self.apellido}, nivel {self.nivel}, paralelo {self.paralelo})"

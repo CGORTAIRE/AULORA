@@ -1,6 +1,6 @@
 import unittest
 
-from modelos import Aula, Carrera, Estudiante, Horario, Materia, Persona, Profesor
+from modelos import GrupoAcademico, Aula, Carrera, Estudiante, Horario, Materia, Persona, Profesor
 from servicios import (
     FabricaHorarios,
     PoliticaAsignacion,
@@ -217,6 +217,125 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
         self.assertEqual(len(resultado["pendientes"]), 1)
         self.assertEqual(franjas[0].estado, "Libre")
         self.assertEqual(alumno.materias, [])
+
+
+
+    def test_generacion_automatica_para_toda_la_carrera_y_nivel(self):
+        sistema = SistemaAulora()
+        carrera = Carrera(10, "TI", "Tecnologías", "Facultad")
+        materia = Materia(10, "POO", "Programación Orientada a Objetos", 2, 1)
+        materia.asignar_profesor(self.profesor)
+        carrera.agregar_materia(materia)
+        estudiantes = [
+            Estudiante(i, f"00{i}", "Estudiante", str(i), 1)
+            for i in (1, 2, 3)
+        ]
+        for estudiante in estudiantes:
+            estudiante.asignar_carrera(carrera)
+        franjas = [
+            Horario(10, "Lunes", "08:00", "09:00"),
+            Horario(11, "Martes", "08:00", "09:00"),
+        ]
+        aula = Aula(10, "A-10", "Aula grupo", 3, "Teoría")
+
+        resultado = sistema.generar_horario_nivel(
+            carrera, 1, estudiantes, [materia], franjas, [aula]
+        )
+
+        self.assertEqual(len(resultado["estudiantes"]), 3)
+        self.assertEqual(len(resultado["asignados"]), 2)
+        self.assertEqual(resultado["pendientes"], [])
+        for estudiante in estudiantes:
+            self.assertIn(materia, estudiante.materias)
+            self.assertEqual(len(estudiante.consultar_horario()), 2)
+
+    def test_generacion_de_nivel_completa_matriculas_parciales(self):
+        sistema = SistemaAulora()
+        carrera = Carrera(12, "TI", "Tecnologías", "Facultad")
+        materia = Materia(12, "POO", "Programación", 1, 1)
+        materia.asignar_profesor(self.profesor)
+        carrera.agregar_materia(materia)
+        estudiantes = [
+            Estudiante(i, f"20{i}", "Estudiante", str(i), 1)
+            for i in (1, 2, 3)
+        ]
+        for estudiante in estudiantes:
+            estudiante.asignar_carrera(carrera)
+        franja = Horario(13, "Jueves", "08:00", "09:00")
+        self.assertTrue(sistema.asignar_horario(franja, materia, self.profesor, self.aula))
+        self.assertTrue(estudiantes[0].asignar_materia(materia))
+
+        resultado = sistema.generar_horario_nivel(
+            carrera, 1, estudiantes, [materia], [franja], [self.aula]
+        )
+
+        self.assertEqual(resultado["pendientes"], [])
+        self.assertTrue(all(materia in e.materias for e in estudiantes))
+        self.assertEqual(len(resultado["asignados"]), 1)
+
+    def test_generacion_de_nivel_respeta_capacidad_del_aula(self):
+        sistema = SistemaAulora()
+        carrera = Carrera(11, "TI", "Tecnologías", "Facultad")
+        materia = Materia(11, "BD", "Bases de Datos", 1, 1)
+        materia.asignar_profesor(self.profesor)
+        carrera.agregar_materia(materia)
+        estudiantes = [
+            Estudiante(i, f"10{i}", "Estudiante", str(i), 1)
+            for i in (1, 2, 3)
+        ]
+        for estudiante in estudiantes:
+            estudiante.asignar_carrera(carrera)
+        franjas = [Horario(12, "Miércoles", "08:00", "09:00")]
+        aula = Aula(11, "A-11", "Aula pequeña", 2, "Teoría")
+
+        resultado = sistema.generar_horario_nivel(
+            carrera, 1, estudiantes, [materia], franjas, [aula]
+        )
+
+        self.assertEqual(resultado["asignados"], [])
+        self.assertEqual(len(resultado["pendientes"]), 1)
+        self.assertEqual(franjas[0].estado, "Libre")
+        self.assertTrue(all(materia not in e.materias for e in estudiantes))
+
+    def _materia_con_dos_clases(self):
+        sistema = SistemaAulora()
+        self.materia.asignar_profesor(self.profesor)
+        clases = [Horario(1, "Lunes", "08:00", "09:00"), Horario(2, "Martes", "08:00", "09:00")]
+        for clase in clases:
+            sistema.asignar_horario(clase, self.materia, self.profesor, self.aula)
+        return sistema, clases
+
+    def test_cambiar_docente_se_aplica_a_toda_la_materia(self):
+        sistema, clases = self._materia_con_dos_clases()
+        nuevo = Profesor(9, "0009", "Eva", "Ruiz")
+        self.assertTrue(sistema.editar_horario(clases[0], "Lunes", "08:00", "09:00", nuevo, self.aula))
+        self.assertTrue(all(c.profesor is nuevo for c in clases))
+        self.assertEqual(self.profesor.horarios_asignados, [])
+
+    def test_cambio_de_docente_rechazado_restaura_todo(self):
+        sistema, clases = self._materia_con_dos_clases()
+        ocupado = Profesor(9, "0009", "Eva", "Ruiz")
+        ocupado.agregar_disponibilidad("Lunes", "07:00", "12:00")   # no puede el martes
+        self.assertFalse(sistema.editar_horario(clases[0], "Lunes", "08:00", "09:00", ocupado, self.aula))
+        self.assertTrue(all(c.profesor is self.profesor for c in clases))
+        self.assertIs(self.materia.profesor, self.profesor)
+        self.assertEqual(len(self.aula.horarios_ocupados), 2)
+        self.assertEqual(ocupado.horarios_asignados, [])
+
+    def test_regenerar_no_vacia_el_horario_del_paralelo(self):
+        sistema = SistemaAulora()
+        carrera = Carrera(1, "TI", "Tecnologías", "Ciencias")
+        self.materia.asignar_profesor(self.profesor)
+        carrera.agregar_materia(self.materia)
+        alumno = Estudiante(1, "001", "Luis", "Mora", 3)
+        alumno.asignar_carrera(carrera)
+        grupo = GrupoAcademico(carrera, 3, "A", [alumno], [self.materia])
+        franjas = [Horario(i, d, "08:00", "10:00") for i, d in enumerate(("Lunes", "Martes", "Jueves"), 1)]
+        sistema.generar_horario_grupo(grupo, franjas, [self.aula])
+        antes = grupo.horarios
+        sistema.generar_horario_grupo(grupo, franjas, [self.aula])
+        self.assertTrue(antes)
+        self.assertEqual(grupo.horarios, antes)
 
 
 if __name__ == "__main__":
