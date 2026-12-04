@@ -155,48 +155,88 @@ class AuloraApp(tk.Tk):
         ).pack(anchor="w", padx=25, pady=(0, 16))
 
     def _crear_inicio(self):
+        """Pantalla de bienvenida con una ruta sencilla para el administrador."""
         frame = self.paginas["Inicio"]
         self._encabezado_pagina(
-            frame, "Panel principal",
-            "Resumen general de la información académica registrada"
+            frame, "Bienvenido a AULORA",
+            "Sistema para registrar información académica y organizar horarios."
         )
-        tarjetas = tk.Frame(frame, bg="#f4f7fb")
-        tarjetas.pack(fill="x", padx=20, pady=8)
+
+        guia = tk.Frame(frame, bg="white", highlightbackground="#dce4ee",
+                        highlightthickness=1, padx=22, pady=18)
+        guia.pack(fill="x", padx=24, pady=(8, 14))
+        tk.Label(
+            guia, text="¿CÓMO EMPEZAR?", bg="white", fg="#15345b",
+            font=("Segoe UI", 14, "bold")
+        ).pack(anchor="w", pady=(0, 8))
+        tk.Label(
+            guia,
+            text=("Sigue estos pasos en orden. Primero registra la información "
+                  "de la universidad y después genera los horarios."),
+            bg="white", fg="#475467", font=("Segoe UI", 10),
+            wraplength=760, justify="left"
+        ).pack(anchor="w", pady=(0, 12))
+
+        pasos = [
+            ("1. Registrar carreras", "Agrega las carreras que ofrece la universidad.", "Carreras"),
+            ("2. Registrar materias", "Ingresa las asignaturas y su nivel académico.", "Materias"),
+            ("3. Registrar profesores", "Agrega los docentes que impartirán las materias.", "Profesores"),
+            ("4. Registrar aulas", "Indica las aulas, su capacidad y su tipo.", "Aulas"),
+            ("5. Registrar estudiantes", "Agrega a los estudiantes y su nivel.", "Estudiantes"),
+            ("6. Preparar y generar horarios", "Relaciona los datos y crea los horarios automáticamente.", "Asignaciones"),
+        ]
+        for titulo, descripcion, destino in pasos:
+            fila = tk.Frame(guia, bg="#f4f7fb", padx=12, pady=9)
+            fila.pack(fill="x", pady=4)
+            texto = tk.Frame(fila, bg="#f4f7fb")
+            texto.pack(side="left", fill="x", expand=True)
+            tk.Label(texto, text=titulo, bg="#f4f7fb", fg="#15345b",
+                     font=("Segoe UI", 10, "bold")).pack(anchor="w")
+            tk.Label(texto, text=descripcion, bg="#f4f7fb", fg="#667085",
+                     font=("Segoe UI", 9)).pack(anchor="w")
+            tk.Button(
+                fila, text="Abrir", command=lambda n=destino: self._mostrar_pagina(n),
+                bg="#1f5b91", fg="white", activebackground="#17466f",
+                activeforeground="white", relief="flat", padx=15, pady=6,
+                cursor="hand2"
+            ).pack(side="right", padx=6)
+
+        tk.Label(
+            frame, text="¿Solo quieres probar el sistema?",
+            bg="#f4f7fb", fg="#15345b", font=("Segoe UI", 11, "bold")
+        ).pack(anchor="w", padx=26, pady=(4, 2))
+        tk.Label(
+            frame,
+            text="Carga información ficticia de ejemplo. Esto reemplaza los datos actuales guardados.",
+            bg="#f4f7fb", fg="#667085", font=("Segoe UI", 9)
+        ).pack(anchor="w", padx=26)
+        tk.Button(
+            frame, text="Cargar datos de demostración",
+            command=self._cargar_datos_demo, bg="#e8eef6", fg="#15345b",
+            activebackground="#d8e3f0", relief="flat", padx=14, pady=9,
+            font=("Segoe UI", 9, "bold"), cursor="hand2"
+        ).pack(anchor="w", padx=24, pady=8)
+
+        indicadores = tk.Frame(frame, bg="#f4f7fb")
+        indicadores.pack(fill="x", padx=20, pady=(5, 0))
         self.indicadores = {}
         for indice, (clave, titulo) in enumerate((
             ("estudiantes", "Estudiantes"), ("profesores", "Profesores"),
             ("materias", "Materias"), ("aulas", "Aulas"),
-            ("horarios_libres", "Franjas libres"),
-            ("horarios_asignados", "Franjas asignadas")
+            ("horarios_libres", "Horarios libres"),
+            ("horarios_asignados", "Horarios asignados")
         )):
-            tarjeta = tk.Frame(tarjetas, bg="white", highlightbackground="#dce4ee",
-                              highlightthickness=1, padx=16, pady=14)
+            tarjeta = tk.Frame(indicadores, bg="white", highlightbackground="#dce4ee",
+                              highlightthickness=1, padx=12, pady=8)
             tarjeta.grid(row=indice // 3, column=indice % 3, sticky="nsew",
-                         padx=6, pady=6)
-            tarjetas.columnconfigure(indice % 3, weight=1)
+                         padx=5, pady=4)
+            indicadores.columnconfigure(indice % 3, weight=1)
             tk.Label(tarjeta, text=titulo, bg="white", fg="#667085",
-                     font=("Segoe UI", 9)).pack(anchor="w")
+                     font=("Segoe UI", 8)).pack(anchor="w")
             valor = tk.Label(tarjeta, text="0", bg="white", fg="#15345b",
-                             font=("Segoe UI", 23, "bold"))
-            valor.pack(anchor="w", pady=(5, 0))
+                             font=("Segoe UI", 18, "bold"))
+            valor.pack(anchor="w", pady=(2, 0))
             self.indicadores[clave] = valor
-
-        tk.Label(
-            frame, text="Accesos rápidos", bg="#f4f7fb", fg="#15345b",
-            font=("Segoe UI", 12, "bold")
-        ).pack(anchor="w", padx=26, pady=(22, 8))
-        accesos = tk.Frame(frame, bg="#f4f7fb")
-        accesos.pack(anchor="w", padx=20)
-        for texto, destino in (
-            ("Ver horarios", "Horarios"), ("Gestionar estudiantes", "Estudiantes"),
-            ("Asignaciones académicas", "Asignaciones")
-        ):
-            tk.Button(
-                accesos, text=texto, command=lambda n=destino: self._mostrar_pagina(n),
-                bg="#1f5b91", fg="white", activebackground="#17466f",
-                activeforeground="white", relief="flat", padx=14, pady=10,
-                font=("Segoe UI", 9, "bold"), cursor="hand2"
-            ).pack(side="left", padx=6)
 
     def _refrescar_inicio(self):
         if not hasattr(self, "indicadores"):
@@ -322,7 +362,6 @@ class AuloraApp(tk.Tk):
         })
         self._guardar()
         self._refrescar_historial()
-        self.estado.config(text=f"Último cambio: {accion.lower()} · {entidad}")
 
     def _formulario(self, nombre, objeto=None):
         campos = CAMPOS[nombre]
