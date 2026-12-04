@@ -7,6 +7,7 @@ class Profesor(Persona):
     def __init__(self, id_profesor, cedula, nombre, apellido):
         super().__init__(id_profesor, cedula, nombre, apellido)
         self.__horarios_asignados = []
+        self.__disponibilidad = []   # (día, hora_inicio, hora_fin)
 
     @property
     def id_profesor(self):
@@ -15,6 +16,17 @@ class Profesor(Persona):
     @property
     def horarios_asignados(self):
         return list(self.__horarios_asignados)
+
+    @property
+    def disponibilidad(self):
+        return list(self.__disponibilidad)
+
+    def agregar_disponibilidad(self, dia, inicio, fin):
+        """Declara una franja en la que el docente puede dictar clases."""
+        if inicio >= fin:
+            raise ValueError("La hora de inicio debe ser menor que la hora de fin")
+        if (dia, inicio, fin) not in self.__disponibilidad:
+            self.__disponibilidad.append((dia, inicio, fin))
 
     def registrar(self):
         """Implementación concreta del método abstracto Persona.registrar."""
@@ -28,7 +40,16 @@ class Profesor(Persona):
             self.apellido = apellido
 
     def consultar_disponibilidad(self, horario):
-        """Comprueba que no exista otro horario que se solape."""
+        """True si la franja está dentro de su disponibilidad y sin cruces.
+
+        Un docente sin franjas declaradas se considera disponible siempre.
+        """
+        if self.__disponibilidad and not any(
+            dia == horario.dia_semana
+            and inicio <= horario.hora_inicio and horario.hora_fin <= fin
+            for dia, inicio, fin in self.__disponibilidad
+        ):
+            return False
         return all(
             asignado is horario or not asignado.se_solapa_con(horario)
             for asignado in self.__horarios_asignados
@@ -37,6 +58,11 @@ class Profesor(Persona):
     def agregar_horario(self, horario):
         if horario not in self.__horarios_asignados:
             self.__horarios_asignados.append(horario)
+
+    def quitar_horario(self, horario):
+        """Libera una franja del docente."""
+        if horario in self.__horarios_asignados:
+            self.__horarios_asignados.remove(horario)
 
     def __str__(self):
         return f"Profesor({self.nombre} {self.apellido})"

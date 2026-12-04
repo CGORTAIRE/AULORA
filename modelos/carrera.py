@@ -54,5 +54,10 @@ class Carrera:
         if materia not in self.__materias:
             self.__materias.append(materia)
 
+    def quitar_materia(self, materia):
+        """Retira una materia de la carrera."""
+        if materia in self.__materias:
+            self.__materias.remove(materia)
+
     def __str__(self):
         return f"Carrera({self.__codigo}, {self.__nombre})"

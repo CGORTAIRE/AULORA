@@ -2,6 +2,7 @@
 from typing import Optional
 
 from .asignacion_horarios import ServicioAsignacionHorarios
+from .generacion_horarios import ServicioGeneracionHorarios
 from .politicas import PoliticaAsignacion
 
 
@@ -10,6 +11,14 @@ class SistemaAulora:
 
     def __init__(self, politica: Optional[PoliticaAsignacion] = None):
         self.__asignador = ServicioAsignacionHorarios(politica)
+        self.__generador = ServicioGeneracionHorarios(self)
 
     def asignar_horario(self, horario, materia, profesor, aula) -> bool:
         return self.__asignador.asignar(horario, materia, profesor, aula)
+
+    def liberar_horario(self, horario) -> bool:
+        return self.__asignador.liberar(horario)
+
+    def generar_horario_estudiante(self, estudiante, materias, horarios, aulas):
+        """Delega la generación automática al servicio especializado."""
+        return self.__generador.generar(estudiante, materias, horarios, aulas)

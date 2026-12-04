@@ -33,6 +33,8 @@ def main():
     print("h2:", sistema.asignar_horario(h2, bd, profesor, aula2), "<- conflicto de profesor")
     print("h3:", sistema.asignar_horario(h3, bd, profesor, aula1))
 
+    estudiante.asignar_carrera(carrera)
+
     print("\n--- Matrícula del estudiante ---")
     print("Asignar POO:", estudiante.asignar_materia(poo))
     print("Asignar BD:", estudiante.asignar_materia(bd))

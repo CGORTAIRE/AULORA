@@ -4,8 +4,8 @@ class Aula:
     def __init__(self, id_aula, codigo, nombre, capacidad, tipo):
         self.__id_aula = id_aula
         self.__codigo = codigo
-        self.__nombre = nombre
-        self.__capacidad = capacidad
+        self.nombre = nombre
+        self.capacidad = capacidad
         self.__tipo = tipo  # por ejemplo: "Teoría" o "Laboratorio"
         self.__horarios_ocupados = []
 
@@ -79,6 +79,11 @@ class Aula:
     def ocupar(self, horario):
         if horario not in self.__horarios_ocupados:
             self.__horarios_ocupados.append(horario)
+
+    def liberar(self, horario):
+        """Libera una franja del aula."""
+        if horario in self.__horarios_ocupados:
+            self.__horarios_ocupados.remove(horario)
 
     def __str__(self):
         return f"Aula({self.__codigo}, cap. {self.__capacidad})"
