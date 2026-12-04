@@ -87,6 +87,8 @@ class Estudiante(Persona):
         if not self.asignar_materia(materia):
             raise ValueError(self.motivo_rechazo(materia) or
                              "No se pudo matricular la materia de arrastre")
+        if not hasattr(self, "_Estudiante__materias_arrastre"):
+            self.__materias_arrastre = []
         self.__materias_arrastre.append(materia)
         return True
 
