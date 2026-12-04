@@ -287,6 +287,7 @@ class AuloraApp(tk.Tk):
             self._refrescar(nombre)
         self._refrescar_relaciones()
         self._refrescar_historial()
+        self._refrescar_inicio()
 
     def _seleccion(self, nombre):
         tabla = self.vistas[nombre]["tabla"]
@@ -472,47 +473,66 @@ class AuloraApp(tk.Tk):
         self._refrescar_relaciones()
 
     def _crear_relaciones(self):
-        frame = ttk.Frame(self.tabs, padding=18)
-        self.tabs.add(frame, text="Relaciones")
-        ttk.Label(frame, text="Asignaciones académicas", style="Title.TLabel").pack(anchor="w", pady=(0, 8))
-        ttk.Button(
-            frame, text="Cargar datos de prueba de TI",
-            command=self._cargar_datos_demo
-        ).pack(anchor="w", pady=(0, 14))
-        # Dos columnas para que todas las opciones se vean en pantallas pequeñas.
-        columnas = ttk.Frame(frame)
-        columnas.pack(fill="x")
+        frame = self.paginas["Asignaciones"]
+        self._encabezado_pagina(
+            frame, "Asignaciones académicas",
+            "Vincula estudiantes, materias, docentes, aulas y franjas horarias"
+        )
+        acciones = tk.Frame(frame, bg="#f4f7fb")
+        acciones.pack(fill="x", padx=24, pady=(0, 12))
+        tk.Button(
+            acciones, text="Cargar datos de prueba de TI",
+            command=self._cargar_datos_demo, bg="#1f5b91", fg="white",
+            relief="flat", padx=12, pady=8
+        ).pack(anchor="w")
+        columnas = tk.Frame(frame, bg="#f4f7fb")
+        columnas.pack(fill="both", expand=True, padx=22, pady=4)
         columnas.columnconfigure((0, 1), weight=1, uniform="col")
-        izq, der = ttk.Frame(columnas), ttk.Frame(columnas)
-        izq.grid(row=0, column=0, sticky="new", padx=(0, 18))
-        der.grid(row=0, column=1, sticky="new")
+        izq = tk.Frame(columnas, bg="white", padx=14, pady=12)
+        der = tk.Frame(columnas, bg="white", padx=14, pady=12)
+        izq.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+        der.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
+        tk.Label(izq, text="RELACIONES ACADÉMICAS", bg="white", fg="#15345b",
+                 font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
         self.cmb_carrera = self._combo(izq, "Carrera")
         self.cmb_materia = self._combo(izq, "Materia")
-        ttk.Button(izq, text="Vincular materia con carrera", command=self._vincular_materia).pack(anchor="w", pady=(0, 6))
+        ttk.Button(izq, text="Vincular materia con carrera",
+                   command=self._vincular_materia).pack(anchor="w", pady=4)
         self.cmb_estudiante_c = self._combo(izq, "Estudiante")
-        ttk.Button(izq, text="Inscribir estudiante en la carrera", command=self._inscribir_carrera).pack(anchor="w", pady=(0, 15))
-        ttk.Separator(izq).pack(fill="x", pady=8)
+        ttk.Button(izq, text="Inscribir estudiante en la carrera",
+                   command=self._inscribir_carrera).pack(anchor="w", pady=4)
+        ttk.Separator(izq).pack(fill="x", pady=9)
         self.cmb_materia_prof = self._combo(izq, "Materia")
         self.cmb_profesor = self._combo(izq, "Profesor")
-        ttk.Button(izq, text="Asignar profesor a materia", command=self._asignar_profesor).pack(anchor="w", pady=(0, 15))
-        ttk.Separator(izq).pack(fill="x", pady=8)
+        ttk.Button(izq, text="Asignar profesor a materia",
+                   command=self._asignar_profesor).pack(anchor="w", pady=4)
+        ttk.Separator(izq).pack(fill="x", pady=9)
         self.cmb_profesor_d = self._combo(izq, "Profesor")
         self.cmb_franja_d = self._combo(izq, "Franja")
-        ttk.Button(izq, text="Marcar disponibilidad del profesor", command=self._marcar_disponibilidad).pack(anchor="w")
-        ttk.Separator(izq).pack(fill="x", pady=8)
+        ttk.Button(izq, text="Marcar disponibilidad del profesor",
+                   command=self._marcar_disponibilidad).pack(anchor="w", pady=4)
+
+        tk.Label(der, text="MATRÍCULA Y HORARIOS", bg="white", fg="#15345b",
+                 font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
         self.cmb_horario = self._combo(der, "Horario libre")
         self.cmb_materia_h = self._combo(der, "Materia")
         self.cmb_profesor_h = self._combo(der, "Profesor")
         self.cmb_aula_h = self._combo(der, "Aula")
-        ttk.Button(der, text="Asignar horario (valida conflictos)", command=self._asignar_horario).pack(anchor="w", pady=(0, 15))
-        ttk.Separator(der).pack(fill="x", pady=8)
+        ttk.Button(der, text="Asignar horario y validar conflictos",
+                   command=self._asignar_horario).pack(anchor="w", pady=5)
+        ttk.Separator(der).pack(fill="x", pady=9)
         self.cmb_estudiante = self._combo(der, "Estudiante")
         self.cmb_materia_e = self._combo(der, "Materia")
-        ttk.Button(der, text="Matricular (asigna horario)", command=self._matricular).pack(anchor="w", pady=(0, 8))
-        ttk.Button(der, text="Matricular todo el nivel automáticamente", command=self._generar_horario_automatico).pack(anchor="w", pady=(0, 8))
-        ttk.Button(der, text="Consultar horario del estudiante", command=self._ver_horario).pack(anchor="w")
-        self.relaciones_info = ttk.Label(frame, text="", justify="left")
-        self.relaciones_info.pack(anchor="w", pady=12)
+        ttk.Button(der, text="Matricular y asignar horario",
+                   command=self._matricular).pack(anchor="w", pady=4)
+        ttk.Button(der, text="Generar horario del nivel automáticamente",
+                   command=self._generar_horario_automatico).pack(anchor="w", pady=4)
+        ttk.Button(der, text="Consultar horario semanal",
+                   command=self._ver_horario).pack(anchor="w", pady=4)
+        self.relaciones_info = tk.Label(
+            frame, text="", bg="#f4f7fb", fg="#667085", justify="left"
+        )
+        self.relaciones_info.pack(anchor="w", padx=24, pady=10)
 
     def _cargar_datos_demo(self):
         """Carga un conjunto ficticio para probar el primer semestre de TI."""
@@ -878,17 +898,21 @@ class AuloraApp(tk.Tk):
         self._ver_horario()
 
     def _crear_historial(self):
-        frame = ttk.Frame(self.tabs, padding=12)
-        self.tabs.add(frame, text="Registro de cambios")
-        ttk.Label(frame, text="Trazabilidad de modificaciones", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(frame, text="Archivo y líneas responsables del cambio; no se reescribe el código fuente.",
-                  style="Sub.TLabel").pack(anchor="w", pady=(2, 10))
+        frame = self.paginas["Historial"]
+        self._encabezado_pagina(
+            frame, "Registro de cambios",
+            "Trazabilidad de las operaciones realizadas en el sistema"
+        )
+        tabla_frame = tk.Frame(frame, bg="white", padx=10, pady=10)
+        tabla_frame.pack(fill="both", expand=True, padx=22, pady=(0, 20))
         cols = ("accion", "entidad", "registro", "archivo", "lineas", "detalle")
-        self.tabla_historial = ttk.Treeview(frame, columns=cols, show="headings")
+        self.tabla_historial = ttk.Treeview(
+            tabla_frame, columns=cols, show="headings"
+        )
         for c, ancho in zip(cols, (105, 120, 180, 210, 110, 300)):
             self.tabla_historial.heading(c, text=c.title())
             self.tabla_historial.column(c, width=ancho, anchor="w")
-        self.tabla_historial.pack(fill="both", expand=True, padx=22, pady=(0, 20))
+        self.tabla_historial.pack(fill="both", expand=True)
 
     def _refrescar_historial(self):
         if not hasattr(self, "tabla_historial"):
