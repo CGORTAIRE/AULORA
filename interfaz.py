@@ -564,12 +564,43 @@ class AuloraApp(tk.Tk):
         notebook = ttk.Notebook(frame)
         notebook.pack(fill="both", expand=True, padx=22, pady=(0, 8))
 
-        preparar = ttk.Frame(notebook, padding=16)
-        generar = ttk.Frame(notebook, padding=16)
-        consultar = ttk.Frame(notebook, padding=16)
-        notebook.add(preparar, text="1. Preparar información")
-        notebook.add(generar, text="2. Generar horarios")
-        notebook.add(consultar, text="3. Consultar horario")
+        def pestana_desplazable(titulo):
+            """Crea una pestaña con desplazamiento vertical para ventanas pequeñas."""
+            pagina = ttk.Frame(notebook)
+            canvas = tk.Canvas(
+                pagina, bg="#f4f7fb", highlightthickness=0, borderwidth=0
+            )
+            barra = ttk.Scrollbar(pagina, orient="vertical", command=canvas.yview)
+            canvas.configure(yscrollcommand=barra.set)
+            barra.pack(side="right", fill="y")
+            canvas.pack(side="left", fill="both", expand=True)
+
+            contenido = ttk.Frame(canvas, padding=16)
+            ventana_canvas = canvas.create_window(
+                (0, 0), window=contenido, anchor="nw"
+            )
+
+            def ajustar_region(_evento=None):
+                canvas.configure(scrollregion=canvas.bbox("all"))
+
+            def ajustar_ancho(evento):
+                canvas.itemconfigure(ventana_canvas, width=evento.width)
+
+            contenido.bind("<Configure>", ajustar_region)
+            canvas.bind("<Configure>", ajustar_ancho)
+
+            def rueda(evento):
+                canvas.yview_scroll(int(-1 * (evento.delta / 120)), "units")
+
+            canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", rueda))
+            canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
+
+            notebook.add(pagina, text=titulo)
+            return contenido
+
+        preparar = pestana_desplazable("1. Preparar información")
+        generar = pestana_desplazable("2. Generar horarios")
+        consultar = pestana_desplazable("3. Consultar horario")
 
         def seccion(parent, titulo, descripcion):
             caja = tk.LabelFrame(
