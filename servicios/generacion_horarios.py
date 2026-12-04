@@ -31,11 +31,7 @@ class ServicioGeneracionHorarios:
 
 
     def generar_nivel(self, carrera, nivel, estudiantes, materias, horarios, aulas):
-        """Genera una agenda común para todos los estudiantes de una carrera y nivel.
-
-        Cada materia se programa una sola vez para el grupo completo. Si no existe
-        una combinación válida, se informa como pendiente sin dejar franjas parciales.
-        """
+        """Genera un horario común y completa matrículas parciales del grupo."""
         grupo = [
             estudiante for estudiante in estudiantes
             if estudiante.nivel == nivel and estudiante.carrera is carrera
@@ -50,55 +46,56 @@ class ServicioGeneracionHorarios:
             ]}
 
         asignados, pendientes = [], []
-        representante = grupo[0]
         for materia in materias_nivel:
-            if all(materia in estudiante.materias for estudiante in grupo):
-                continue
-            if any(materia in estudiante.materias for estudiante in grupo):
-                pendientes.append((materia, "La matrícula del grupo no está completa; revisa los registros"))
-                continue
-            motivo_previo = next(
-                (estudiante.motivo_rechazo(materia) for estudiante in grupo
-                 if estudiante.motivo_rechazo(materia)),
-                None
-            )
-            if motivo_previo:
-                pendientes.append((materia, motivo_previo))
+            faltantes = [e for e in grupo if materia not in e.materias]
+            if not faltantes:
                 continue
 
-            resultado = self.generar(
-                representante, [materia], horarios, aulas,
-                capacidad_requerida=len(grupo)
-            )
-            if resultado["pendientes"]:
-                pendientes.extend(resultado["pendientes"])
-                continue
-
+            # Primero valida a todos los estudiantes que todavía no están inscritos.
             conflicto = next(
-                (estudiante.motivo_rechazo(materia) for estudiante in grupo[1:]
-                 if estudiante.motivo_rechazo(materia)),
+                (motivo for estudiante in faltantes
+                 if (motivo := estudiante.motivo_rechazo(materia)) is not None),
                 None
             )
             if conflicto:
-                for franja in materia.horarios:
-                    self.__sistema.liberar_horario(franja)
-                representante.retirar_materia(materia)
                 pendientes.append((materia, conflicto))
                 continue
 
-            matriculados = [representante]
-            for estudiante in grupo[1:]:
+            # Si la materia aún no tiene todas sus horas, programa usando
+            # un estudiante que todavía no esté matriculado.
+            if materia.horas_programadas < materia.horas_semanales:
+                resultado = self.generar(
+                    faltantes[0], [materia], horarios, aulas,
+                    capacidad_requerida=len(grupo)
+                )
+                if resultado["pendientes"]:
+                    pendientes.extend(resultado["pendientes"])
+                    continue
+                nuevos = resultado["asignados"]
+            else:
+                nuevos = []
+
+            # Completa las matrículas que faltan en las franjas ya creadas.
+            matriculados = []
+            for estudiante in faltantes[1:] if nuevos else faltantes:
                 if estudiante.asignar_materia(materia):
                     matriculados.append(estudiante)
-            if len(matriculados) != len(grupo):
+
+            if nuevos:
+                # El primer faltante ya fue matriculado por generar().
+                matriculados.insert(0, faltantes[0])
+
+            if len(matriculados) != len(faltantes):
                 for estudiante in matriculados:
                     estudiante.retirar_materia(materia)
-                for franja in materia.horarios:
+                for _, franja, _ in nuevos:
                     self.__sistema.liberar_horario(franja)
                 pendientes.append((materia, "No se pudo completar la matrícula de todo el grupo"))
                 continue
+
             asignados.extend(
-                (materia, franja, franja.aula) for franja in materia.horarios
+                (materia, franja, franja.aula)
+                for franja in materia.horarios
             )
 
         return {"estudiantes": grupo, "asignados": asignados, "pendientes": pendientes}
