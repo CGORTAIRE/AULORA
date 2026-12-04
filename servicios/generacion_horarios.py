@@ -15,6 +15,16 @@ class ServicioGeneracionHorarios:
             if materia in estudiante.materias:
                 continue
 
+            # Si la materia ya tiene clase programada, solo se matricula:
+            # crear otra franja duplicaría las horas de los demás estudiantes.
+            if materia.horarios:
+                if estudiante.asignar_materia(materia):
+                    existente = materia.horarios[0]
+                    asignados.append((materia, existente, existente.aula))
+                else:
+                    pendientes.append((materia, "Se cruza con el horario del estudiante"))
+                continue
+
             profesor = materia.profesor
             if profesor is None:
                 pendientes.append((materia, "No tiene profesor asignado"))
@@ -27,10 +37,8 @@ class ServicioGeneracionHorarios:
 
                 # Evita cruces con las materias que ya cursa el estudiante.
                 horarios_del_estudiante = estudiante.consultar_horario()
-                horarios_de_materia = materia.horarios + [horario]
                 if any(
-                    nuevo.se_solapa_con(actual)
-                    for nuevo in horarios_de_materia
+                    horario.se_solapa_con(actual)
                     for actual in horarios_del_estudiante
                 ):
                     continue

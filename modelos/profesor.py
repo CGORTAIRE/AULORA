@@ -38,5 +38,10 @@ class Profesor(Persona):
         if horario not in self.__horarios_asignados:
             self.__horarios_asignados.append(horario)
 
+    def quitar_horario(self, horario):
+        """Libera una franja del docente."""
+        if horario in self.__horarios_asignados:
+            self.__horarios_asignados.remove(horario)
+
     def __str__(self):
         return f"Profesor({self.nombre} {self.apellido})"

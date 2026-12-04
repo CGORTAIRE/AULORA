@@ -3,8 +3,8 @@ class Materia:
     def __init__(self, id_materia, codigo, nombre, creditos, nivel):
         self.__id_materia = id_materia
         self.__codigo = codigo
-        self.__nombre = nombre
-        self.__creditos = creditos
+        self.nombre = nombre
+        self.creditos = creditos
         self.__nivel = nivel
         self.__profesor = None  
         self.__horarios = []     
@@ -24,7 +24,7 @@ class Materia:
     @nombre.setter
     def nombre(self, valor):
         if not valor:
-            raise ValueError("El nombre de la materia no puede estar en vacio")
+            raise ValueError("El nombre de la materia no puede estar vacío")
         self.__nombre = valor
 
     @property
@@ -74,6 +74,11 @@ class Materia:
     def agregar_horario(self, horario):
         if horario not in self.__horarios:
             self.__horarios.append(horario)
+
+    def quitar_horario(self, horario):
+        """Retira una franja de la materia."""
+        if horario in self.__horarios:
+            self.__horarios.remove(horario)
 
     def __str__(self):
         return f"Materia({self.__codigo}, {self.__nombre}, nivel {self.__nivel})"

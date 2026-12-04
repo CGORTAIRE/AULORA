@@ -118,6 +118,8 @@ class AuloraApp(tk.Tk):
         ttk.Button(botones, text="＋ Registrar", command=lambda n=nombre: self._formulario(n)).pack(side="left", padx=4)
         ttk.Button(botones, text="Editar seleccionado", command=lambda n=nombre: self._editar(n)).pack(side="left", padx=4)
         ttk.Button(botones, text="Eliminar seleccionado", command=lambda n=nombre: self._eliminar(n)).pack(side="left", padx=4)
+        if nombre == "Horarios":
+            ttk.Button(botones, text="Liberar seleccionado", command=self._liberar_horario).pack(side="left", padx=4)
         ttk.Button(botones, text="Actualizar tabla", command=lambda n=nombre: self._refrescar(n)).pack(side="right", padx=4)
         return {"tabla": tabla}
 
@@ -206,7 +208,7 @@ class AuloraApp(tk.Tk):
             entrada.grid(row=i+1, column=1, pady=5)
             if objeto:
                 entrada.insert(0, str(actuales[i]))
-            if objeto and i == 0:
+            if objeto and campo in (campos[0], "codigo", "cedula"):
                 entrada.state(["disabled"])
             entradas[campo] = entrada
 
@@ -215,6 +217,11 @@ class AuloraApp(tk.Tk):
                 datos = {c: e.get().strip() for c, e in entradas.items()}
                 if any(not v for v in datos.values()):
                     raise ValueError("Completa todos los campos.")
+                if not objeto:
+                    nuevo_id = int(datos[campos[0]])
+                    if any(int(self._valores(nombre, o)[0]) == nuevo_id
+                           for o in self._coleccion(nombre)):
+                        raise ValueError(f"Ya existe un registro con el identificador {nuevo_id}.")
                 if nombre == "Horarios":
                     if objeto:
                         objeto.actualizar(dia_semana=datos["dia_semana"],
@@ -230,7 +237,7 @@ class AuloraApp(tk.Tk):
                     if nombre == "Carreras":
                         objeto.actualizar(nombre=datos["nombre"], facultad=datos["facultad"])
                     elif nombre == "Materias":
-                        objeto.actualizar(nombre=datos["nombre"], creditos=int(datos["creditos"]), nivel=int(datos["nivel"]))
+                        objeto.actualizar(nombre=datos["nombre"], creditos=float(datos["creditos"]), nivel=int(datos["nivel"]))
                     elif nombre == "Profesores":
                         objeto.actualizar(nombre=datos["nombre"], apellido=datos["apellido"])
                     elif nombre == "Aulas":
@@ -242,7 +249,7 @@ class AuloraApp(tk.Tk):
                     if nombre == "Carreras":
                         nuevo = Carrera(int(datos["id_carrera"]), datos["codigo"], datos["nombre"], datos["facultad"])
                     elif nombre == "Materias":
-                        nuevo = Materia(int(datos["id_materia"]), datos["codigo"], datos["nombre"], int(datos["creditos"]), int(datos["nivel"]))
+                        nuevo = Materia(int(datos["id_materia"]), datos["codigo"], datos["nombre"], float(datos["creditos"]), int(datos["nivel"]))
                     elif nombre == "Profesores":
                         nuevo = Profesor(int(datos["id_profesor"]), datos["cedula"], datos["nombre"], datos["apellido"])
                     elif nombre == "Aulas":
@@ -275,14 +282,55 @@ class AuloraApp(tk.Tk):
         objeto = self._seleccion(nombre)
         if objeto is None:
             return
+        motivo = self._motivo_en_uso(objeto)
+        if motivo:
+            messagebox.showwarning("No se puede eliminar", motivo)
+            return
         if not messagebox.askyesno("Confirmar", "¿Deseas eliminar este registro?"):
             return
         self._coleccion(nombre).remove(objeto)
+        if isinstance(objeto, Materia):
+            for carrera in self.carreras:
+                carrera.quitar_materia(objeto)
         clase = type(objeto)
         self._registrar_cambio("Eliminación", nombre[:-1], objeto, AuloraApp, "_eliminar",
                                "Eliminación del registro de la colección")
         self._refrescar(nombre)
         self._refrescar_relaciones()
+
+    def _motivo_en_uso(self, objeto):
+        """Evita eliminar registros que dejarían referencias rotas."""
+        if isinstance(objeto, Horario) and objeto.estado == "Asignado":
+            return "El horario está asignado. Primero libéralo."
+        if isinstance(objeto, Materia) and (
+                objeto.horarios or any(objeto in e.materias for e in self.estudiantes)):
+            return "La materia tiene horarios o estudiantes matriculados."
+        if isinstance(objeto, Profesor) and (
+                objeto.horarios_asignados or any(m.profesor is objeto for m in self.materias)):
+            return "El profesor tiene materias u horarios asignados."
+        if isinstance(objeto, Aula) and objeto.horarios_ocupados:
+            return "El aula tiene horarios asignados."
+        return None
+
+    def _liberar_horario(self):
+        horario = self._seleccion("Horarios")
+        if horario is None:
+            return
+        if not self.sistema.liberar_horario(horario):
+            messagebox.showinfo("Horario libre", "Ese horario no está asignado.")
+            return
+        self._registrar_cambio("Liberación", "Horario", str(horario), SistemaAulora,
+                               "liberar_horario", "La franja volvió a quedar disponible")
+        self._refrescar("Horarios")
+        self._refrescar_relaciones()
+
+    def _cruza_a_matriculados(self, materia, horario):
+        """True si la nueva franja choca con la agenda de algún matriculado."""
+        return any(
+            materia in e.materias
+            and any(horario.se_solapa_con(h) for h in e.consultar_horario())
+            for e in self.estudiantes
+        )
 
     def _crear_relaciones(self):
         frame = ttk.Frame(self.tabs, padding=18)
@@ -292,24 +340,31 @@ class AuloraApp(tk.Tk):
             frame, text="Cargar datos de prueba de TI",
             command=self._cargar_datos_demo
         ).pack(anchor="w", pady=(0, 14))
-        self.cmb_carrera = self._combo(frame, "Carrera")
-        self.cmb_materia = self._combo(frame, "Materia")
-        ttk.Button(frame, text="Vincular materia con carrera", command=self._vincular_materia).pack(anchor="w", pady=(0, 15))
-        ttk.Separator(frame).pack(fill="x", pady=8)
-        self.cmb_materia_prof = self._combo(frame, "Materia")
-        self.cmb_profesor = self._combo(frame, "Profesor")
-        ttk.Button(frame, text="Asignar profesor a materia", command=self._asignar_profesor).pack(anchor="w", pady=(0, 15))
-        ttk.Separator(frame).pack(fill="x", pady=8)
-        self.cmb_horario = self._combo(frame, "Horario libre")
-        self.cmb_materia_h = self._combo(frame, "Materia")
-        self.cmb_profesor_h = self._combo(frame, "Profesor")
-        self.cmb_aula_h = self._combo(frame, "Aula")
-        ttk.Button(frame, text="Asignar horario (valida conflictos)", command=self._asignar_horario).pack(anchor="w", pady=(0, 15))
-        ttk.Separator(frame).pack(fill="x", pady=8)
-        self.cmb_estudiante = self._combo(frame, "Estudiante")
-        self.cmb_materia_e = self._combo(frame, "Materia")
-        ttk.Button(frame, text="Matricular estudiante", command=self._matricular).pack(anchor="w", pady=(0, 8))
-        ttk.Button(frame, text="Generar horario automáticamente", command=self._generar_horario_automatico).pack(anchor="w", pady=(0, 15))
+        # Dos columnas para que todas las opciones se vean en pantallas pequeñas.
+        columnas = ttk.Frame(frame)
+        columnas.pack(fill="x")
+        columnas.columnconfigure((0, 1), weight=1, uniform="col")
+        izq, der = ttk.Frame(columnas), ttk.Frame(columnas)
+        izq.grid(row=0, column=0, sticky="new", padx=(0, 18))
+        der.grid(row=0, column=1, sticky="new")
+        self.cmb_carrera = self._combo(izq, "Carrera")
+        self.cmb_materia = self._combo(izq, "Materia")
+        ttk.Button(izq, text="Vincular materia con carrera", command=self._vincular_materia).pack(anchor="w", pady=(0, 15))
+        ttk.Separator(izq).pack(fill="x", pady=8)
+        self.cmb_materia_prof = self._combo(izq, "Materia")
+        self.cmb_profesor = self._combo(izq, "Profesor")
+        ttk.Button(izq, text="Asignar profesor a materia", command=self._asignar_profesor).pack(anchor="w", pady=(0, 15))
+        ttk.Separator(izq).pack(fill="x", pady=8)
+        self.cmb_horario = self._combo(der, "Horario libre")
+        self.cmb_materia_h = self._combo(der, "Materia")
+        self.cmb_profesor_h = self._combo(der, "Profesor")
+        self.cmb_aula_h = self._combo(der, "Aula")
+        ttk.Button(der, text="Asignar horario (valida conflictos)", command=self._asignar_horario).pack(anchor="w", pady=(0, 15))
+        ttk.Separator(der).pack(fill="x", pady=8)
+        self.cmb_estudiante = self._combo(der, "Estudiante")
+        self.cmb_materia_e = self._combo(der, "Materia")
+        ttk.Button(der, text="Matricular estudiante", command=self._matricular).pack(anchor="w", pady=(0, 8))
+        ttk.Button(der, text="Generar horario automáticamente", command=self._generar_horario_automatico).pack(anchor="w", pady=(0, 15))
         self.relaciones_info = ttk.Label(frame, text="", justify="left")
         self.relaciones_info.pack(anchor="w", pady=12)
 
@@ -390,8 +445,8 @@ class AuloraApp(tk.Tk):
     def _combo(self, parent, etiqueta):
         fila = ttk.Frame(parent)
         fila.pack(fill="x", pady=4)
-        ttk.Label(fila, text=etiqueta, width=24).pack(side="left")
-        combo = ttk.Combobox(fila, state="readonly", width=62)
+        ttk.Label(fila, text=etiqueta, width=14).pack(side="left")
+        combo = ttk.Combobox(fila, state="readonly", width=34)
         combo.pack(side="left", fill="x", expand=True)
         return combo
 
@@ -439,10 +494,13 @@ class AuloraApp(tk.Tk):
         aula = self._objeto_combo(self.cmb_aula_h, self.aulas, lambda o: f"{o.codigo} - {o.nombre}")
         if not all((horario, materia, profesor, aula)):
             messagebox.showwarning("Faltan datos", "Selecciona horario, materia, profesor y aula."); return
+        if self._cruza_a_matriculados(materia, horario):
+            messagebox.showerror("No se pudo asignar", "La franja se cruza con la agenda de un estudiante matriculado.")
+            return
         try:
             resultado = self.sistema.asignar_horario(horario, materia, profesor, aula)
             if not resultado:
-                raise ValueError("Conflicto: el profesor o el aula no están disponibles.")
+                raise ValueError("Conflicto: el profesor o el aula no están disponibles, o el profesor no es el de la materia.")
             self._registrar_cambio("Asignación", "Horario", str(horario), SistemaAulora, "asignar_horario",
                                    "La fachada validó y asignó materia, profesor y aula")
             self._refrescar("Horarios")

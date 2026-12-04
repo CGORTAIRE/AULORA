@@ -100,5 +100,41 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
         self.assertEqual(horarios[0].estado, "Asignado")
 
 
+    def test_rechaza_horas_invalidas(self):
+        for inicio, fin in (("8:00", "10:00"), ("10:00", "08:00"), ("25:00", "26:00")):
+            with self.assertRaises(ValueError):
+                Horario(1, "Lunes", inicio, fin)
+
+    def test_liberar_deja_todo_disponible(self):
+        sistema = SistemaAulora()
+        horario = Horario(7, "Viernes", "08:00", "10:00")
+        sistema.asignar_horario(horario, self.materia, self.profesor, self.aula)
+        self.assertTrue(sistema.liberar_horario(horario))
+        self.assertEqual(horario.estado, "Libre")
+        self.assertEqual(self.profesor.horarios_asignados, [])
+        self.assertEqual(self.aula.horarios_ocupados, [])
+        self.assertEqual(self.materia.horarios, [])
+
+    def test_rechaza_profesor_distinto_al_de_la_materia(self):
+        self.materia.asignar_profesor(self.profesor)
+        otro = Profesor(9, "0009", "Eva", "Ruiz")
+        horario = Horario(8, "Lunes", "08:00", "10:00")
+        self.assertFalse(self.servicio.asignar(horario, self.materia, otro, self.aula))
+
+    def test_generacion_no_duplica_franjas_entre_estudiantes(self):
+        sistema = SistemaAulora()
+        self.materia.asignar_profesor(self.profesor)
+        franjas = [Horario(1, "Lunes", "08:00", "10:00"), Horario(2, "Martes", "08:00", "10:00")]
+        for i in (1, 2):
+            alumno = Estudiante(i, f"000{i}", "Luis", "Mora", 3)
+            sistema.generar_horario_estudiante(alumno, [self.materia], franjas, [self.aula])
+            self.assertIn(self.materia, alumno.materias)
+        self.assertEqual(len(self.materia.horarios), 1)
+
+    def test_aula_rechaza_capacidad_invalida(self):
+        with self.assertRaises(ValueError):
+            Aula(2, "A-2", "Aula 2", 0, "Teoría")
+
+
 if __name__ == "__main__":
     unittest.main()

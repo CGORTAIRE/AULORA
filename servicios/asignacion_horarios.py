@@ -26,6 +26,10 @@ class ServicioAsignacionHorarios:
         if horario.estado == "Asignado":
             return False
 
+        # La clase solo puede dictarla el docente responsable de la materia.
+        if materia.profesor is not None and materia.profesor is not profesor:
+            return False
+
         if not self.__politica.es_valida(horario, profesor, aula):
             return False
 
@@ -33,4 +37,14 @@ class ServicioAsignacionHorarios:
         profesor.agregar_horario(horario)
         aula.ocupar(horario)
         materia.agregar_horario(horario)
+        return True
+
+    def liberar(self, horario: HorarioAsignable) -> bool:
+        """Deshace una asignación en la franja, el docente, el aula y la materia."""
+        if horario.estado != "Asignado":
+            return False
+        horario.profesor.quitar_horario(horario)
+        horario.aula.liberar(horario)
+        horario.materia.quitar_horario(horario)
+        horario.liberar()
         return True

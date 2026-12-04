@@ -16,6 +16,9 @@ class SistemaAulora:
     def asignar_horario(self, horario, materia, profesor, aula) -> bool:
         return self.__asignador.asignar(horario, materia, profesor, aula)
 
+    def liberar_horario(self, horario) -> bool:
+        return self.__asignador.liberar(horario)
+
     def generar_horario_estudiante(self, estudiante, materias, horarios, aulas):
         """Delega la generación automática al servicio especializado."""
         return self.__generador.generar(estudiante, materias, horarios, aulas)

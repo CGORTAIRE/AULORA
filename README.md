@@ -195,7 +195,7 @@ Durante la demostración, ejecutar `main.py` y explicar:
 
 ## Informe y sustentación
 
-- [Informe del proyecto](docs/informe_proyecto.md): carátula, objetivo, desarrollo, código comentado, dificultades y conclusiones.
+- El informe del proyecto se entrega como documento aparte.
 - [Guion de exposición](docs/guion_exposicion.md): explicación del sistema y preguntas de práctica.
 
 ## Flujo Git
