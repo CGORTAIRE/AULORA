@@ -806,11 +806,12 @@ class AuloraApp(tk.Tk):
         self._ver_horario()
 
     def _cargar_datos_demo(self):
-        """Carga un conjunto ficticio para probar el primer semestre de TI."""
+        """Carga datos ficticios basados en los ocho niveles de la malla TI 2024."""
         if not messagebox.askyesno(
-            "Cargar demostración",
-            "Se reemplazarán los datos actuales por materias de primer semestre, "
-            "3 estudiantes, 3 profesores, un aula y horarios de prueba. ¿Continuar?"
+            "Cargar malla de demostración",
+            "Se reemplazarán los datos actuales por la malla de Tecnologías de la "
+            "Información de 8 semestres y 45 asignaturas, con estudiantes, docentes, "
+            "aulas y franjas ficticias para pruebas. ¿Continuar?"
         ):
             return
 
@@ -819,66 +820,153 @@ class AuloraApp(tk.Tk):
                     "Ciencias de la Vida y Tecnologías")
         ]
 
-        materias_demo = [
-            Materia(1, "TDI-110", "Tecnologías de la Información", 2.50, 1),
-            Materia(2, "TDI-104-R", "Algoritmos y Programación", 3.33, 1),
-            Materia(3, "PDU-2212", "Física General", 2.00, 1),
-            Materia(4, "PDU-1201", "Álgebra Lineal", 3.00, 1),
-            Materia(5, "9901V01-R22", "Cátedra Alfaro", 2.00, 1),
-            Materia(6, "PDU-5202", "Metodología de la Investigación", 2.50, 1),
+        # Datos académicos transcritos de la malla curricular TI 2024.
+        # Los códigos PRA-LAB-I y PRA-LAB-II son identificadores internos de
+        # demostración: la malla compartida no muestra código para esas prácticas.
+        plan = [
+            (1, "TDI-110", "Tecnologías de la Información", 2.50),
+            (1, "TDI-104-R", "Algoritmos y Programación", 3.33),
+            (1, "PDU-2212", "Física General", 2.00),
+            (1, "PDU-1201", "Álgebra Lineal", 3.00),
+            (1, "9901V01-R22", "Cátedra Alfaro", 2.00),
+            (1, "PDU-5202", "Metodología de la Investigación", 2.50),
+
+            (2, "TDI-302", "Sistemas Operativos", 3.00),
+            (2, "TDI-203", "Estructura de Datos", 3.00),
+            (2, "TDI-204", "Sistemas Eléctricos y Electrónicos", 2.00),
+            (2, "TDI-201", "Matemáticas Discretas", 3.00),
+            (2, "TDI-403", "Interfaces Humano-Computador", 3.00),
+
+            (3, "TDI-404", "Aplicación de Sistemas Operativos", 3.00),
+            (3, "TDI-402", "Análisis y Diseño de Bases de Datos", 3.00),
+            (3, "TDI-304", "Sistemas Digitales", 3.00),
+            (3, "TDI-303", "Programación Orientada a Objetos", 3.33),
+            (3, "TDI-406", "Ingeniería de Requisitos", 2.50),
+
+            (4, "TDI-405", "Sistemas de Comunicaciones", 2.00),
+            (4, "TDI-504-R", "Gestión de Bases de Datos", 3.33),
+            (4, "PDU-1209", "Estadística y Probabilidad", 2.00),
+            (4, "TDI-704", "Gobierno de Tecnologías de la Información", 2.00),
+            (4, "TDI-506", "Ingeniería de Software I", 2.50),
+            (4, "TDI-1004", "Deontología Profesional", 2.00),
+
+            (5, "TDI-505", "Redes de Computadoras", 3.00),
+            (5, "TDI-604", "Minería de Datos", 3.00),
+            (5, "TDI-503", "Aplicaciones Web I", 3.00),
+            (5, "TDI-803", "Gestión de Proyectos de Tecnologías de la Información", 2.33),
+            (5, "TDI-605", "Ingeniería de Software II", 2.50),
+
+            (6, "TDI-602", "Tecnologías de Conmutación y Enrutamiento", 2.00),
+            (6, "TDI-703", "Inteligencia de Negocios", 2.00),
+            (6, "TDI-610", "Aplicaciones Web II", 3.00),
+            (6, "TDI-702AC", "Seguridad de la Información", 2.00),
+            (6, "TDI-705", "Sistemas Corporativos de Gestión", 2.00),
+            (6, "FIP-6302-1", "Prácticas de Servicio Comunitario", 2.50),
+
+            (7, "TDI-706", "Administración de Servidores", 2.50),
+            (7, "TDI-802", "Inteligencia Artificial", 2.00),
+            (7, "TDI-710", "Aplicaciones Móviles", 3.00),
+            (7, "TDI-904", "Auditoría de Seguridad de la Información", 2.00),
+            (7, "TDI-902", "Trabajo de Integración Curricular: Fase de Diseño", 4.00),
+            (7, "PRA-LAB-I", "Prácticas Laborales I", 3.75),
+
+            (8, "TDI-810", "Sistemas Distribuidos", 3.00),
+            (8, "TDI-1001", "Integración de Sistemas y Plataformas", 3.00),
+            (8, "TDI-1003", "Tecnologías de Información Emergentes", 2.00),
+            (8, "TDI-902-R", "Informática Forense", 3.00),
+            (8, "TDI-902-I", "Trabajo de Integración Curricular: Fase de Resultados e Informe", 3.92),
+            (8, "PRA-LAB-II", "Prácticas Laborales II", 2.50),
         ]
-        self.materias = materias_demo
+
+        self.materias = [
+            Materia(indice, codigo, nombre, creditos, nivel)
+            for indice, (nivel, codigo, nombre, creditos) in enumerate(plan, start=1)
+        ]
         for materia in self.materias:
             self.carreras[0].agregar_materia(materia)
 
+        # Docentes de demostración: la malla no contiene asignaciones docentes.
+        nombres_docentes = [
+            ("Andrea", "Mendoza"), ("Carlos", "Zambrano"),
+            ("María", "Cedeño"), ("Jorge", "Vera"),
+            ("Daniela", "Ponce"), ("Luis", "Mora"),
+            ("Gabriela", "Loor"), ("Pedro", "Cevallos"),
+            ("Sofía", "Delgado"), ("Miguel", "Paz"),
+            ("Paola", "Bravo"), ("José", "Mendoza"),
+            ("Camila", "Reyes"), ("David", "Molina"),
+            ("Valeria", "Alcívar"),
+        ]
         self.profesores = [
-            Profesor(1, "1300000001", "Andrea", "Mendoza"),
-            Profesor(2, "1300000002", "Carlos", "Zambrano"),
-            Profesor(3, "1300000003", "María", "Cedeño"),
+            Profesor(i, f"130000{i:04d}", nombre, apellido)
+            for i, (nombre, apellido) in enumerate(nombres_docentes, start=1)
         ]
-        for materia, profesor in zip(
-            self.materias,
-            [self.profesores[0], self.profesores[0],
-             self.profesores[1], self.profesores[1],
-             self.profesores[2], self.profesores[2]]
-        ):
-            materia.asignar_profesor(profesor)
+        for indice, materia in enumerate(self.materias):
+            materia.asignar_profesor(self.profesores[indice % len(self.profesores)])
 
-        self.estudiantes = [
-            Estudiante(1, "0990000001", "Sofía", "Vera", 1),
-            Estudiante(2, "0990000002", "Mateo", "Ponce", 1),
-            Estudiante(3, "0990000003", "Valentina", "Loor", 1),
+        # Tres estudiantes ficticios por semestre para probar la generación grupal.
+        nombres_estudiantes = [
+            ("Sofía", "Vera"), ("Mateo", "Ponce"), ("Valentina", "Loor"),
+            ("Ismael", "Mendoza"), ("Camila", "Reyes"), ("Joaquín", "Mora"),
+            ("Daniela", "Cedeño"), ("Andrés", "Zambrano"), ("Paula", "Bravo"),
+            ("Gabriel", "Delgado"), ("Lucía", "Paz"), ("Martín", "Cevallos"),
+            ("Emilia", "Alcívar"), ("Sebastián", "Molina"), ("Antonella", "Vera"),
+            ("Thiago", "Ponce"), ("Mariana", "Loor"), ("Nicolás", "Mendoza"),
+            ("Isabella", "Reyes"), ("Samuel", "Mora"), ("Renata", "Cedeño"),
+            ("Adrián", "Zambrano"), ("Julieta", "Bravo"), ("Benjamín", "Delgado"),
         ]
-        for estudiante in self.estudiantes:
+        self.estudiantes = []
+        for indice, (nombre, apellido) in enumerate(nombres_estudiantes, start=1):
+            nivel = (indice - 1) // 3 + 1
+            estudiante = Estudiante(
+                indice, f"099{indice:07d}", nombre, apellido, nivel
+            )
             estudiante.asignar_carrera(self.carreras[0])
-        self.aulas = [Aula(1, "LAB-01", "Laboratorio de TI", 30, "Laboratorio")]
+            self.estudiantes.append(estudiante)
 
-        # 30 franjas de una hora: de lunes a viernes, de 07:00 a 13:00.
-        dias = list(DIAS[:5])
-        franjas = [
+        # Aulas ficticias de teoría y laboratorio; el generador valida capacidad,
+        # tipo (cuando la materia lo requiere) y disponibilidad antes de asignarlas.
+        self.aulas = [
+            Aula(1, "A-101", "Aula de teoría 101", 40, "Teoría"),
+            Aula(2, "A-102", "Aula de teoría 102", 40, "Teoría"),
+            Aula(3, "A-201", "Aula de teoría 201", 35, "Teoría"),
+            Aula(4, "LAB-01", "Laboratorio 01", 30, "Laboratorio"),
+            Aula(5, "LAB-02", "Laboratorio 02", 30, "Laboratorio"),
+            Aula(6, "LAB-03", "Laboratorio 03", 25, "Laboratorio"),
+        ]
+
+        # 40 franjas semanales: lunes a viernes, 07:00 a 15:00.
+        franjas_dia = [
             ("07:00", "08:00"), ("08:00", "09:00"),
             ("09:00", "10:00"), ("10:00", "11:00"),
             ("11:00", "12:00"), ("12:00", "13:00"),
+            ("13:00", "14:00"), ("14:00", "15:00"),
         ]
         self.horarios = [
             self.fabrica.crear(
-                indice + 1, dias[indice // 6], *franjas[indice % 6]
+                indice + 1, DIAS[indice // len(franjas_dia)],
+                *franjas_dia[indice % len(franjas_dia)]
             )
-            for indice in range(30)
+            for indice in range(5 * len(franjas_dia))
         ]
+
         self.historial = []
         self._guardar()
         self._refrescar_todo()
         self._registrar_cambio(
-            "Carga de demostración", "Datos de TI",
-            "6 materias, 3 estudiantes, 3 profesores y 30 horarios",
+            "Carga de demostración", "Malla TI 2024",
+            "8 semestres, 45 asignaturas, 24 estudiantes, 15 docentes, "
+            "6 aulas y 40 franjas semanales",
             AuloraApp, "_cargar_datos_demo",
-            "Datos ficticios de primer semestre cargados para pruebas"
+            "Datos de prueba basados en la malla curricular TI 2024; "
+            "personas, aulas y franjas son ficticias"
         )
         messagebox.showinfo(
-            "Datos cargados",
-            "Se cargaron las 6 materias de primer semestre, 3 estudiantes, "
-            "3 profesores, un aula y 30 horarios libres."
+            "Malla de demostración cargada",
+            "Se cargaron los 8 semestres y 45 asignaturas de la malla TI 2024.\\n"
+            "También se crearon 24 estudiantes (3 por semestre), 15 docentes "
+            "ficticios, 6 aulas y 40 franjas semanales.\\n\\n"
+            "Las asignaciones de docentes y los recursos son datos de prueba, "
+            "no información oficial de la ULEAM."
         )
 
     def _combo(self, parent, etiqueta):
