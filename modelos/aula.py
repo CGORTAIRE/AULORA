@@ -1,5 +1,5 @@
 class Aula:
-    """Espacio físico donde se desarrollan las clases."""
+    
 
     def __init__(self, id_aula, codigo, nombre, capacidad, tipo):
         self.__id_aula = id_aula
@@ -9,7 +9,7 @@ class Aula:
         self.__tipo = tipo  # por ejemplo: "Teoría" o "Laboratorio"
         self.__horarios_ocupados = []
 
-    # ---------- Getters y setters (encapsulamiento) ----------
+
     @property
     def id_aula(self):
         return self.__id_aula
@@ -50,7 +50,7 @@ class Aula:
     def horarios_ocupados(self):
         return list(self.__horarios_ocupados)
 
-    # ---------- Métodos del UML ----------
+    
     def registrar(self):
         """Registra el aula en el sistema."""
         print(f"Aula registrada: {self.__codigo} - {self.__nombre} (cap. {self.__capacidad})")
@@ -75,7 +75,7 @@ class Aula:
         """True si el aula alcanza para esa cantidad de estudiantes."""
         return self.__capacidad >= cantidad_estudiantes
 
-    # ---------- Apoyo para la asignación ----------
+    
     def ocupar(self, horario):
         if horario not in self.__horarios_ocupados:
             self.__horarios_ocupados.append(horario)
