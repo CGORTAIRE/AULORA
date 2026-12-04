@@ -30,6 +30,11 @@ La ventana permite registrar, editar y eliminar carreras, materias, profesores, 
 - **Matricular (asigna horario)** asigna franja y aula si la materia aún no tiene clase, y muestra el horario.
 - **Matricular todo el nivel automáticamente** hace lo mismo con todas las materias pendientes del nivel.
 
+## Horas semanales y vista
+- Cada materia programa tantas horas por semana como sus créditos redondeados (3,33 son 3; 2,50 son 3).
+- El generador reparte las clases entre los días menos cargados.
+- El horario se muestra en cuadrícula semanal y en detalle.
+
 ## Guardado de información
 Los datos se guardan localmente en `data/aulora_v2.pkl`. La carpeta y el archivo se crean automáticamente al guardar el primer cambio. La información se conserva al cerrar y volver a abrir la aplicación en el mismo equipo.
 

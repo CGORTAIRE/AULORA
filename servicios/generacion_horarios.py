@@ -1,4 +1,5 @@
 """Genera horarios para un estudiante usando las reglas de AULORA."""
+from modelos.horario import DIAS
 
 
 class ServicioGeneracionHorarios:
@@ -12,61 +13,61 @@ class ServicioGeneracionHorarios:
         pendientes = []
 
         for materia in materias:
-            if materia in estudiante.materias:
-                pendientes.append((materia, "Ya está matriculado en la materia"))
-                continue
-
-            # Si la materia ya tiene clase programada, solo se matricula:
-            # crear otra franja duplicaría las horas de los demás estudiantes.
-            if materia.horarios:
-                if estudiante.asignar_materia(materia):
-                    existente = materia.horarios[0]
-                    asignados.append((materia, existente, existente.aula))
-                else:
-                    pendientes.append((materia, estudiante.motivo_rechazo(materia)))
-                continue
-
             motivo = estudiante.motivo_rechazo(materia)
+            if motivo is None:
+                motivo = self.__completar_horas(estudiante, materia, horarios, aulas)
             if motivo:
                 pendientes.append((materia, motivo))
                 continue
 
-            profesor = materia.profesor
-            if profesor is None:
-                pendientes.append((materia, "No tiene profesor asignado"))
-                continue
-
-            encontrado = False
-            for horario in horarios:
-                if horario.estado != "Libre":
-                    continue
-
-                # Evita cruces con las materias que ya cursa el estudiante.
-                horarios_del_estudiante = estudiante.consultar_horario()
-                if any(
-                    horario.se_solapa_con(actual)
-                    for actual in horarios_del_estudiante
-                ):
-                    continue
-
-                for aula in aulas:
-                    # El aula debe estar libre y admitir al nuevo estudiante.
-                    if not (aula.esta_disponible(horario)
-                            and aula.tiene_capacidad_para(len(materia.estudiantes) + 1)):
-                        continue
-
-                    if self.__sistema.asignar_horario(
-                        horario, materia, profesor, aula
-                    ):
-                        estudiante.asignar_materia(materia)
-                        asignados.append((materia, horario, aula))
-                        encontrado = True
-                        break
-
-                if encontrado:
-                    break
-
-            if not encontrado:
-                pendientes.append((materia, "No hay horario o aula disponible"))
+            estudiante.asignar_materia(materia)
+            asignados.extend(
+                (materia, horario, horario.aula) for horario in materia.horarios
+            )
 
         return {"asignados": asignados, "pendientes": pendientes}
+
+    def __completar_horas(self, estudiante, materia, horarios, aulas):
+        """Programa las horas semanales que faltan; devuelve el motivo si no puede.
+
+        Si no se completan todas, deshace las franjas creadas en este intento.
+        """
+        nuevos = []
+        while materia.horas_programadas < materia.horas_semanales:
+            if materia.profesor is None:
+                return "No tiene profesor asignado"
+            horario = self.__asignar_una_franja(estudiante, materia, horarios, aulas)
+            if horario is None:
+                for creado in nuevos:
+                    self.__sistema.liberar_horario(creado)
+                return "No hay franjas o aulas suficientes para sus horas semanales"
+            nuevos.append(horario)
+        return None
+
+    def __asignar_una_franja(self, estudiante, materia, horarios, aulas):
+        """Prueba las franjas libres, primero las de los días menos cargados."""
+        agenda = estudiante.consultar_horario()
+
+        def prioridad(horario):
+            dia = horario.dia_semana
+            return (
+                sum(h.dia_semana == dia for h in materia.horarios),  # otro día
+                sum(h.dia_semana == dia for h in agenda),            # día libre
+                horario.hora_inicio,
+                DIAS.index(dia),
+            )
+
+        for horario in sorted(horarios, key=prioridad):
+            if horario.estado != "Libre":
+                continue
+            # Evita cruces con las materias que ya cursa el estudiante.
+            if any(horario.se_solapa_con(actual) for actual in agenda):
+                continue
+            for aula in aulas:
+                # El aula debe estar libre y admitir al nuevo estudiante.
+                if (aula.esta_disponible(horario)
+                        and aula.tiene_capacidad_para(len(materia.estudiantes) + 1)
+                        and self.__sistema.asignar_horario(
+                            horario, materia, materia.profesor, aula)):
+                    return horario
+        return None

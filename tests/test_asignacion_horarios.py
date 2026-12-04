@@ -83,7 +83,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
     def test_generacion_automatica_asigna_horario_al_estudiante(self):
         sistema = SistemaAulora()
         estudiante = Estudiante(5, "0005", "Luis", "Mora", 3)
-        materia = Materia(5, "POO", "Programación", 4, 3)
+        materia = Materia(5, "POO", "Programación", 2, 3)
         materia.asignar_profesor(self.profesor)
         horarios = [
             Horario(5, "Lunes", "08:00", "10:00"),
@@ -122,6 +122,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
         self.assertFalse(self.servicio.asignar(horario, self.materia, otro, self.aula))
 
     def test_generacion_no_duplica_franjas_entre_estudiantes(self):
+        self.materia.creditos = 2
         sistema = SistemaAulora()
         self.materia.asignar_profesor(self.profesor)
         franjas = [Horario(1, "Lunes", "08:00", "10:00"), Horario(2, "Martes", "08:00", "10:00")]
@@ -178,6 +179,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
 
 
     def test_matricula_asigna_horario_automaticamente(self):
+        self.materia.creditos = 2
         sistema = SistemaAulora()
         self.materia.asignar_profesor(self.profesor)
         alumno = Estudiante(1, "001", "Luis", "Mora", 3)
@@ -191,6 +193,29 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
         alumno = Estudiante(1, "001", "Luis", "Mora", 3)
         resultado = SistemaAulora().matricular(alumno, self.materia, [], [self.aula])
         self.assertEqual(len(resultado["pendientes"]), 1)
+        self.assertEqual(alumno.materias, [])
+
+
+    def test_programa_horas_semanales_en_dias_distintos(self):
+        self.materia.creditos = 3.33
+        self.materia.asignar_profesor(self.profesor)
+        alumno = Estudiante(1, "001", "Luis", "Mora", 3)
+        franjas = [Horario(i, dia, inicio, fin)
+                   for i, (dia, inicio, fin) in enumerate(
+                       (d, a, b) for d in ("Lunes", "Martes", "Miércoles")
+                       for a, b in (("07:00", "08:00"), ("08:00", "09:00")))]
+        SistemaAulora().matricular(alumno, self.materia, franjas, [self.aula])
+        self.assertEqual(self.materia.horas_programadas, 3)
+        self.assertEqual({h.dia_semana for h in alumno.consultar_horario()},
+                         {"Lunes", "Martes", "Miércoles"})
+
+    def test_si_no_alcanzan_las_franjas_no_deja_horario_a_medias(self):
+        self.materia.asignar_profesor(self.profesor)
+        alumno = Estudiante(1, "001", "Luis", "Mora", 3)
+        franjas = [Horario(1, "Lunes", "07:00", "08:00")]
+        resultado = SistemaAulora().matricular(alumno, self.materia, franjas, [self.aula])
+        self.assertEqual(len(resultado["pendientes"]), 1)
+        self.assertEqual(franjas[0].estado, "Libre")
         self.assertEqual(alumno.materias, [])
 
 

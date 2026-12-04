@@ -41,6 +41,15 @@ class Materia:
         self.__creditos = valor
 
     @property
+    def horas_semanales(self):
+        """Horas de clase por semana: los créditos redondeados (mínimo 1)."""
+        return max(1, int(self.__creditos + 0.5))
+
+    @property
+    def horas_programadas(self):
+        return sum(h.duracion_horas for h in self.__horarios)
+
+    @property
     def nivel(self):
         return self.__nivel
 
