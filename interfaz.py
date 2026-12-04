@@ -632,10 +632,17 @@ class AuloraApp(tk.Tk):
         ttk.Button(relacion, text="Vincular materia con carrera",
                    command=self._vincular_materia).pack(anchor="w", pady=(5, 0))
 
-        inscripcion = seccion(preparar, "B. Estudiantes", "Inscribe cada estudiante en su carrera.")
-        self.cmb_estudiante_c = self._combo(inscripcion, "Estudiante")
-        ttk.Button(inscripcion, text="Inscribir estudiante en la carrera",
-                   command=self._inscribir_carrera).pack(anchor="w", pady=(5, 0))
+        inscripcion = seccion(
+            preparar, "B. Inscripción grupal",
+            "Selecciona la carrera en el apartado anterior. AULORA inscribirá en ella a todos los estudiantes que aún no tengan carrera asignada."
+        )
+        tk.Button(
+            inscripcion, text="INSCRIBIR TODOS LOS ESTUDIANTES SIN CARRERA",
+            command=self._inscribir_grupo_carrera,
+            bg="#1f5b91", fg="white", activebackground="#17466f",
+            activeforeground="white", relief="flat", padx=14, pady=9,
+            font=("Segoe UI", 9, "bold"), cursor="hand2"
+        ).pack(anchor="w", pady=(3, 0))
 
         docentes = seccion(preparar, "C. Docentes", "Asigna a cada materia su profesor responsable.")
         self.cmb_materia_prof = self._combo(docentes, "Materia")
@@ -860,6 +867,56 @@ class AuloraApp(tk.Tk):
             messagebox.showerror("No se pudo inscribir", str(error)); return
         self._registrar_cambio("Inscripción", "Estudiante-Carrera", f"{estudiante.nombre} → {carrera.nombre}",
                                Estudiante, "asignar_carrera", "El estudiante pertenece a la carrera")
+
+    def _inscribir_grupo_carrera(self):
+        """Inscribe de una vez a todos los estudiantes que aún no tienen carrera."""
+        carrera = self._objeto_combo(
+            self.cmb_carrera, self.carreras,
+            lambda o: f"{o.codigo} - {o.nombre}"
+        )
+        if carrera is None:
+            messagebox.showwarning("Falta carrera", "Selecciona primero la carrera.")
+            return
+
+        pendientes = [e for e in self.estudiantes if e.carrera is None]
+        if not pendientes:
+            messagebox.showinfo(
+                "Sin estudiantes pendientes",
+                "Todos los estudiantes ya tienen una carrera asignada."
+            )
+            return
+
+        if not messagebox.askyesno(
+            "Confirmar inscripción grupal",
+            f"Se inscribirán {len(pendientes)} estudiantes sin carrera en "
+            f"{carrera.nombre}. Los estudiantes que ya pertenecen a otra carrera "
+            "no serán modificados. ¿Deseas continuar?"
+        ):
+            return
+
+        inscritos = []
+        errores = []
+        for estudiante in pendientes:
+            try:
+                estudiante.asignar_carrera(carrera)
+                inscritos.append(estudiante)
+            except ValueError as error:
+                errores.append(f"{estudiante.nombre} {estudiante.apellido}: {error}")
+
+        if inscritos:
+            self._registrar_cambio(
+                "Inscripción grupal", "Estudiantes",
+                f"{len(inscritos)} estudiantes → {carrera.nombre}",
+                Estudiante, "asignar_carrera",
+                "Inscripción masiva de estudiantes que no tenían carrera"
+            )
+        self._refrescar_relaciones()
+        self._refrescar_inicio()
+
+        mensaje = f"Estudiantes inscritos: {len(inscritos)}"
+        if errores:
+            mensaje += "\n\nNo se pudieron inscribir:\n" + "\n".join(errores)
+        messagebox.showinfo("Resultado de inscripción", mensaje)
 
     def _marcar_disponibilidad(self):
         profesor = self._objeto_combo(self.cmb_profesor_d, self.profesores, lambda o: f"{o.nombre} {o.apellido}")
