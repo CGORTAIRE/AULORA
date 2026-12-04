@@ -1,4 +1,5 @@
 from .persona import Persona
+from modelos.horario import DIAS, FORMATO_HORA
 
 
 class Profesor(Persona):
@@ -34,9 +35,22 @@ class Profesor(Persona):
         return list(self.__disponibilidad)
 
     def agregar_disponibilidad(self, dia, inicio, fin):
-        """Declara una franja en la que el docente puede dictar clases."""
+        """Declara una franja válida en la que el docente puede dictar clases."""
+        if dia not in DIAS:
+            raise ValueError("Día no válido. Use: " + ", ".join(DIAS))
+        if not (
+            isinstance(inicio, str) and isinstance(fin, str)
+            and FORMATO_HORA.fullmatch(inicio)
+            and FORMATO_HORA.fullmatch(fin)
+        ):
+            raise ValueError("Las horas deben tener formato HH:MM.")
         if inicio >= fin:
             raise ValueError("La hora de inicio debe ser menor que la hora de fin")
+
+        for dia_existente, inicio_existente, fin_existente in self.__disponibilidad:
+            if dia_existente == dia and inicio < fin_existente and inicio_existente < fin:
+                raise ValueError("La franja se cruza con otra disponibilidad registrada.")
+
         if (dia, inicio, fin) not in self.__disponibilidad:
             self.__disponibilidad.append((dia, inicio, fin))
 
