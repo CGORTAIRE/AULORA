@@ -2,7 +2,7 @@ from .persona import Persona
 
 
 class Estudiante(Persona):
-    """Estudiante que cursa materias y consulta sus horarios."""
+    """Estudiante que cursa materias y consulta su horario."""
 
     def __init__(self, id_estudiante, cedula, nombre, apellido, nivel, paralelo='A', jornada='Matutina'):
         super().__init__(id_estudiante, cedula, nombre, apellido)
