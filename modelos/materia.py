@@ -1,5 +1,4 @@
 class Materia:
-    """Asignatura de una carrera y un nivel académico."""
 
     def __init__(self, id_materia, codigo, nombre, creditos, nivel, tipo_aula=None):
         self.__id_materia = id_materia
