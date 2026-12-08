@@ -194,11 +194,12 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
         self.assertFalse(self.servicio.asignar(horario, practica, self.profesor, self.aula))
 
     def test_respeta_disponibilidad_del_profesor(self):
-        self.profesor.agregar_disponibilidad("Martes", "07:00", "12:00")
+        profesor = Profesor(30, "0030", "Docente", "Prueba")
+        profesor.agregar_disponibilidad("Martes", "07:00", "12:00")
         self.assertFalse(self.servicio.asignar(
-            Horario(1, "Lunes", "08:00", "10:00"), self.materia, self.profesor, self.aula))
+            Horario(30, "Lunes", "08:00", "10:00"), self.materia, profesor, self.aula))
         self.assertTrue(self.servicio.asignar(
-            Horario(2, "Martes", "08:00", "10:00"), self.materia, self.profesor, self.aula))
+            Horario(31, "Martes", "08:00", "10:00"), self.materia, profesor, self.aula))
 
     def test_solo_matricula_materias_de_su_carrera(self):
         carrera = Carrera(1, "TI", "Tecnologías", "Ciencias")
@@ -224,6 +225,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
 
     def test_matricula_asigna_horario_automaticamente(self):
         self.materia.creditos = 2
+        self.materia.horas_semanales = 2
         sistema = SistemaAulora()
         self.materia.asignar_profesor(self.profesor)
         alumno = Estudiante(1, "001", "Luis", "Mora", 3)
