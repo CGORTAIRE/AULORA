@@ -34,6 +34,10 @@ class TestDisponibilidadProfesor(unittest.TestCase):
         self.profesor.agregar_disponibilidad("Lunes", "12:00", "14:00")
         self.assertEqual(len(self.profesor.disponibilidad), 2)
 
+    def test_sin_disponibilidad_registrada_no_esta_disponible(self):
+        horario = Horario(3, "Lunes", "09:00", "10:00")
+        self.assertFalse(self.profesor.consultar_disponibilidad(horario))
+
     def test_consulta_respetando_disponibilidad(self):
         self.profesor.agregar_disponibilidad("Lunes", "08:00", "12:00")
         dentro = Horario(1, "Lunes", "09:00", "10:00")
