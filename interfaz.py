@@ -343,7 +343,8 @@ class AuloraApp(tk.Tk):
             tarjeta = tk.Frame(
                 frame, bg="white", highlightbackground="#dce4ee",
                 highlightthickness=1, padx=18, pady=14
-            )            tarjeta.pack(fill="x", padx=24, pady=7)
+            )
+            tarjeta.pack(fill="x", padx=24, pady=7)
             tk.Label(
                 tarjeta, text=titulo, bg="white", fg="#15345b",
                 font=("Segoe UI", 11, "bold")
