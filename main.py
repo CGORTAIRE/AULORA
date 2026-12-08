@@ -464,4 +464,4 @@ def _rechaza_horario_invalido():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(0 if main() else 1)
