@@ -22,7 +22,7 @@ DATA = BASE / "data" / "aulora_v2.pkl"
 
 CAMPOS = {
     "Carreras": ("id_carrera", "codigo", "nombre", "facultad"),
-    "Materias": ("id_materia", "codigo", "nombre", "creditos", "nivel", "tipo_aula"),
+    "Materias": ("id_materia", "codigo", "nombre", "creditos", "horas_semanales", "nivel", "tipo_aula"),
     "Profesores": ("id_profesor", "cedula", "nombre", "apellido", "especialidad"),
     "Aulas": ("id_aula", "codigo", "nombre", "capacidad", "tipo"),
     "Estudiantes": ("id_estudiante", "cedula", "nombre", "apellido", "nivel"),
@@ -396,7 +396,8 @@ class AuloraApp(tk.Tk):
             return (objeto.id_carrera, objeto.codigo, objeto.nombre, objeto.facultad)
         if nombre == "Materias":
             return (objeto.id_materia, objeto.codigo, objeto.nombre,
-                    objeto.creditos, objeto.nivel, objeto.tipo_aula or "Cualquiera")
+                    objeto.creditos, objeto.horas_semanales or "",
+                    objeto.nivel, objeto.tipo_aula or "Cualquiera")
         if nombre == "Profesores":
             return (objeto.id_profesor, objeto.cedula, objeto.nombre, objeto.apellido, objeto.especialidad)
         if nombre == "Aulas":
@@ -469,7 +470,9 @@ class AuloraApp(tk.Tk):
         entradas = {}
         actuales = self._valores(nombre, objeto) if objeto else ()
         for i, campo in enumerate(campos):
-            ttk.Label(contenedor, text=campo.replace("_", " ").title()).grid(row=i+1, column=0, sticky="w", padx=(0, 12), pady=5)
+            etiqueta = ("Horas semanales (no son créditos)" if campo == "horas_semanales"
+                        else campo.replace("_", " ").title())
+            ttk.Label(contenedor, text=etiqueta).grid(row=i+1, column=0, sticky="w", padx=(0, 12), pady=5)
             entrada = ttk.Entry(contenedor, width=30)
             entrada.grid(row=i+1, column=1, pady=5)
             if objeto:
@@ -505,7 +508,9 @@ class AuloraApp(tk.Tk):
                     elif nombre == "Materias":
                         if objeto.horarios and datos["tipo_aula"] != (objeto.tipo_aula or "Cualquiera"):
                             raise ValueError("Libera los horarios antes de cambiar el tipo de aula.")
-                        objeto.actualizar(nombre=datos["nombre"], creditos=float(datos["creditos"]), nivel=int(datos["nivel"]))
+                        objeto.actualizar(nombre=datos["nombre"], creditos=float(datos["creditos"]),
+                                          nivel=int(datos["nivel"]),
+                                          horas_semanales=float(datos["horas_semanales"]))
                         objeto.tipo_aula = datos["tipo_aula"]
                     elif nombre == "Profesores":
                         objeto.actualizar(nombre=datos["nombre"], apellido=datos["apellido"])
@@ -523,7 +528,9 @@ class AuloraApp(tk.Tk):
                     if nombre == "Carreras":
                         nuevo = Carrera(int(datos["id_carrera"]), datos["codigo"], datos["nombre"], datos["facultad"])
                     elif nombre == "Materias":
-                        nuevo = Materia(int(datos["id_materia"]), datos["codigo"], datos["nombre"], float(datos["creditos"]), int(datos["nivel"]), datos["tipo_aula"])
+                        nuevo = Materia(int(datos["id_materia"]), datos["codigo"], datos["nombre"],
+                                        float(datos["creditos"]), int(datos["nivel"]),
+                                        datos["tipo_aula"], float(datos["horas_semanales"]))
                     elif nombre == "Profesores":
                         nuevo = Profesor(int(datos["id_profesor"]), datos["cedula"], datos["nombre"], datos["apellido"])
                     elif nombre == "Aulas":
@@ -1043,7 +1050,8 @@ class AuloraApp(tk.Tk):
         ]
 
         self.materias = [
-            Materia(indice, codigo, nombre, creditos, nivel)
+            Materia(indice, codigo, nombre, creditos, nivel,
+                    horas_semanales=max(1, round(creditos)))
             for indice, (nivel, codigo, nombre, creditos) in enumerate(plan, start=1)
         ]
         for materia in self.materias:
@@ -1086,6 +1094,13 @@ class AuloraApp(tk.Tk):
             Profesor(i, f"130000{i:04d}", nombre, apellido, especialidad)
             for i, (nombre, apellido, especialidad) in enumerate(docentes_demo, start=1)
         ]
+
+        # Disponibilidad amplia de demostración: los docentes ficticios
+        # pueden impartir clases de lunes a sábado. En datos reales el usuario
+        # debe registrar las franjas efectivas de cada docente.
+        for profesor in self.profesores:
+            for dia in DIAS:
+                profesor.agregar_disponibilidad(dia, "07:00", "22:00")
 
         def especialidad_para(materia):
             nombre = materia.nombre.lower()
@@ -1145,7 +1160,8 @@ class AuloraApp(tk.Tk):
                 for base in materias_base:
                     copia = Materia(
                         id_materia_grupo, base.codigo, base.nombre,
-                        base.creditos, base.nivel, base.tipo_aula
+                        base.creditos, base.nivel, base.tipo_aula,
+                        horas_semanales=base.horas_semanales
                     )
                     copia.asignar_profesor(base.profesor)
                     materias_grupo.append(copia)
@@ -1201,8 +1217,9 @@ class AuloraApp(tk.Tk):
             "Se cargaron los 8 semestres y 45 asignaturas de la malla TI 2024.\\n"
             "También se crearon 24 paralelos, 720 estudiantes, 30 docentes "
             "ficticios, 18 aulas y franjas para tres jornadas.\\n\\n"
-            "Las asignaciones de docentes y los recursos son datos de prueba, "
-            "no información oficial de la ULEAM."
+            "Las asignaciones de docentes, disponibilidad y recursos son datos de prueba, "
+            "no información oficial de la ULEAM. Las horas semanales se estiman solo "
+            "para demostrar el generador; deben reemplazarse por las horas oficiales."
         )
 
     def _combo(self, parent, etiqueta):
