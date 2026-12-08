@@ -45,6 +45,12 @@ class ServicioAsignacionHorarios:
         if not self.__politica.es_valida(horario, profesor, aula):
             return False
 
+        # La primera asignación fija al docente responsable de la materia.
+        # Así se impide que otras franjas de la misma materia queden con
+        # docentes distintos cuando la materia aún no tenía responsable.
+        if materia.profesor is None:
+            materia.asignar_profesor(profesor)
+
         self.__registrar(horario, materia, profesor, aula)
         return True
 
