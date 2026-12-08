@@ -49,6 +49,9 @@ class ServicioGeneracionHorarios:
         asignados, pendientes = [], []
         for materia in materias_nivel:
             faltantes = [e for e in grupo if materia not in e.materias]
+            if faltantes and materia.horas_semanales is None:
+                pendientes.append((materia, "No se han configurado las horas semanales de esta materia"))
+                continue
             if not faltantes:
                 continue
 
