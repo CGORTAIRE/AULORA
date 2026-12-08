@@ -61,3 +61,4 @@ class Carrera:
 
     def __str__(self):
         return f"Carrera({self.__codigo}, {self.__nombre})"
+  "fin"
