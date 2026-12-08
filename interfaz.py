@@ -1904,6 +1904,9 @@ class AuloraApp(tk.Tk):
         for grupo in sorted(self.grupos, key=lambda g: (g.nivel, g.paralelo)):
             franjas = self._franjas_de_jornada(grupo.jornada)
             resultado = self.sistema.generar_horario_grupo(grupo, franjas, self.aulas)
+            # Sincroniza inmediatamente para que el siguiente paralelo reciba
+            # identificadores nuevos y vea las reservas compartidas.
+            self._sincronizar_horarios()
             asignados = len(resultado["asignados"])
             pendientes = len(resultado["pendientes"])
             total_asignados += asignados
