@@ -33,7 +33,7 @@ class ServicioAsignacionHorarios:
         # Restricciones de la materia: tipo de aula y capacidad.
         if materia.tipo_aula and materia.tipo_aula.lower() != aula.tipo.lower():
             return False
-        if not aula.tiene_capacidad_para(len(materia.estudiantes)):
+        if not aula.tiene_capacidad_para(max(1, len(materia.estudiantes))):
             return False
 
         # La nueva franja no puede cruzarse con la agenda de los matriculados.
