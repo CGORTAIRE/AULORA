@@ -70,7 +70,7 @@ class Estudiante(Persona):
     @property
     def historial_academico(self):
         """Copia de los resultados académicos registrados por código de materia."""
-        return {codigo: dict(datos) for codigo, datos in self.__historial_academico.items()}
+        return {codigo: dict(datos) for codigo, datos in getattr(self, "_Estudiante__historial_academico", {}).items()}
 
     def registrar_resultado_academico(self, materia, resultado, calificacion=None):
         """Registra el resultado de una materia cursada anteriormente.
@@ -95,7 +95,7 @@ class Estudiante(Persona):
                 raise ValueError("La calificación debe ser numérica.") from None
             if not 0 <= calificacion <= 10:
                 raise ValueError("La calificación debe estar entre 0 y 10.")
-        self.__historial_academico[materia.codigo] = {
+        if not hasattr(self, "_Estudiante__historial_academico"):\n            self.__historial_academico = {}\n        self.__historial_academico[materia.codigo] = {
             "materia": materia.nombre,
             "nivel": materia.nivel,
             "resultado": resultado,
@@ -111,7 +111,7 @@ class Estudiante(Persona):
         """
         if materia.nivel >= self.nivel:
             raise ValueError("El arrastre debe pertenecer a un semestre anterior")
-        historial = self.__historial_academico.get(materia.codigo)
+        historial = getattr(self, "_Estudiante__historial_academico", {}).get(materia.codigo)
         if historial is None:
             raise ValueError("No existe historial académico: registre primero la materia como reprobada.")
         if historial["resultado"] != "Reprobada":
