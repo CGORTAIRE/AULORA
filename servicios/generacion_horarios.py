@@ -121,10 +121,9 @@ class ServicioGeneracionHorarios:
         )
 
     def __completar_horas(self, estudiante, materia, horarios, aulas, capacidad_requerida):
-        """Programa las horas semanales que faltan; devuelve el motivo si no puede.
-
-        Si no se completan todas, deshace las franjas creadas en este intento.
-        """
+        """Programa las horas semanales configuradas y revierte intentos incompletos."""
+        if materia.horas_semanales is None:
+            return "No se han configurado las horas semanales de esta materia"
         nuevos = []
         while materia.horas_programadas < materia.horas_semanales:
             if materia.profesor is None:
@@ -141,13 +140,12 @@ class ServicioGeneracionHorarios:
 
     def __asignar_una_franja(self, estudiante, materia, horarios, aulas, capacidad_requerida):
         """Prueba las franjas libres, primero las de los días menos cargados."""
-        agenda = estudiante.consultar_horario()
-
         def prioridad(horario):
+            agenda_actual = estudiante.consultar_horario() + list(materia.horarios)
             dia = horario.dia_semana
             return (
                 sum(h.dia_semana == dia for h in materia.horarios),  # otro día
-                sum(h.dia_semana == dia for h in agenda),            # día libre
+                sum(h.dia_semana == dia for h in agenda_actual),     # día menos cargado
                 horario.hora_inicio,
                 DIAS.index(dia),
             )
@@ -156,7 +154,8 @@ class ServicioGeneracionHorarios:
             if horario.estado != "Libre":
                 continue
             # Evita cruces con las materias que ya cursa el estudiante.
-            if any(horario.se_solapa_con(actual) for actual in agenda):
+            agenda_actual = estudiante.consultar_horario() + list(materia.horarios)
+            if any(horario.se_solapa_con(actual) for actual in agenda_actual):
                 continue
             # Selecciona automáticamente el aula más pequeña que cumpla
             # capacidad y tipo; así reserva las aulas grandes para grupos mayores.
