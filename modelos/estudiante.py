@@ -6,9 +6,9 @@ class Estudiante(Persona):
 
     def __init__(self, id_estudiante, cedula, nombre, apellido, nivel, paralelo='A', jornada='Matutina'):
         super().__init__(id_estudiante, cedula, nombre, apellido)
-        self.__nivel = nivel
-        self.__paralelo = paralelo
-        self.__jornada = jornada
+        self.nivel = nivel
+        self.paralelo = paralelo
+        self.jornada = jornada
         self.__materias = []
         self.__materias_arrastre = []
         self.__carrera = None
@@ -52,7 +52,8 @@ class Estudiante(Persona):
         return self.__carrera
 
     def asignar_carrera(self, carrera):
-        if any(m not in carrera.consultar_materias() for m in self.__materias):
+        codigos_carrera = {m.codigo for m in carrera.consultar_materias()}
+        if any(m.codigo not in codigos_carrera for m in self.__materias):
             raise ValueError("El estudiante cursa materias que no son de esa carrera")
         self.__carrera = carrera
 
@@ -63,7 +64,7 @@ class Estudiante(Persona):
     @property
     def materias_arrastre(self):
         """Materias de niveles anteriores que el estudiante está repitiendo."""
-        return list(getattr(self, "_Estudiante__materias_arrastre", []))
+        return list(self.__materias_arrastre)
 
     def asignar_materia_arrastre(self, materia):
         """Inscribe una materia pendiente de un nivel anterior.
@@ -87,8 +88,6 @@ class Estudiante(Persona):
         if not self.asignar_materia(materia):
             raise ValueError(self.motivo_rechazo(materia) or
                              "No se pudo matricular la materia de arrastre")
-        if not hasattr(self, "_Estudiante__materias_arrastre"):
-            self.__materias_arrastre = []
         self.__materias_arrastre.append(materia)
         return True
 
