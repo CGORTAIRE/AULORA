@@ -1249,6 +1249,25 @@ class AuloraApp(tk.Tk):
                 )
                 self.grupos.append(grupo)
 
+        # Casos académicos ficticios para demostrar arrastres reales:
+        # Mateo cursa segundo nivel y reprobó una materia de primero.
+        # Valentina cursa tercer nivel y reprobó dos materias de primero.
+        grupo_primero = next(g for g in self.grupos if g.nivel == 1 and g.paralelo == "A")
+        grupo_segundo = next(g for g in self.grupos if g.nivel == 2 and g.paralelo == "A")
+        grupo_tercero = next(g for g in self.grupos if g.nivel == 3 and g.paralelo == "A")
+        mateo = next(e for e in grupo_segundo.estudiantes
+                     if e.nombre == "Mateo" and e.apellido == "Ponce1")
+        valentina = next(e for e in grupo_tercero.estudiantes
+                         if e.nombre == "Valentina" and e.apellido == "Loor1")
+        if grupo_primero.materias:
+            mateo.registrar_resultado_academico(
+                grupo_primero.materias[0], "Reprobada", 5.5
+            )
+        for materia_reprobada in grupo_primero.materias[:2]:
+            valentina.registrar_resultado_academico(
+                materia_reprobada, "Reprobada", 5.0
+            )
+
         # Aulas de prueba distribuidas entre teoría y laboratorios.
         self.aulas = []
         for i in range(1, 13):
