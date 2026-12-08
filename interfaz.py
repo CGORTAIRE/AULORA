@@ -335,7 +335,7 @@ class AuloraApp(tk.Tk):
         frame = self.paginas[nombre]
         self._encabezado_pagina(
             frame, nombre,
-            f"Administración y consulta de {nombre.lower()} registrados en AULORA"
+            f"Administración y consulta de {nombre.lower()} en AULORA"
         )
         acciones = tk.Frame(frame, bg="#f4f7fb")
         acciones.pack(fill="x", padx=22, pady=(0, 10))
@@ -743,7 +743,7 @@ class AuloraApp(tk.Tk):
         ).pack(anchor="w", pady=(7, 0))
 
         docentes = seccion(
-            preparar, "C. Docentes",
+            preparar, "D. Docentes",
             "Selecciona un profesor una sola vez y marca todas las materias que impartirá."
         )
         self.cmb_profesor = self._combo(docentes, "Profesor")
@@ -772,7 +772,7 @@ class AuloraApp(tk.Tk):
         ).pack(anchor="w", pady=(7, 0))
 
         disponibilidad = seccion(
-            preparar, "D. Disponibilidad",
+            preparar, "E. Disponibilidad",
             "Selecciona un profesor una sola vez y marca todas las franjas en las que puede enseñar. "
             "Cada docente puede tener una disponibilidad diferente."
         )
@@ -1210,6 +1210,8 @@ class AuloraApp(tk.Tk):
         ]
 
         self.historial = []
+        # La demostración queda funcionando: paralelos generados y arrastres de ejemplo.
+        clases, pendientes, ejemplos = self._preparar_ejemplo_completo()
         self._guardar()
         self._refrescar_todo()
         self._registrar_cambio(
@@ -1225,6 +1227,9 @@ class AuloraApp(tk.Tk):
             "Se cargaron los 8 semestres y 45 asignaturas de la malla TI 2024.\n"
             "También se crearon 24 paralelos, 720 estudiantes, 30 docentes "
             "ficticios, 18 aulas y franjas para tres jornadas.\n\n"
+            f"Ya se generaron los 24 horarios: {clases} clases, {pendientes} pendientes.\n"
+            "Para ver el arrastre en funcionamiento, consulte en la pestaña "
+            "\"3. Consultar horario\" a:\n- " + "\n- ".join(ejemplos) + "\n\n"
             "Las asignaciones de docentes, disponibilidad y recursos son datos de prueba, "
             "no información oficial de la ULEAM. Las horas semanales se estiman solo "
             "para demostrar el generador; deben reemplazarse por las horas oficiales."
@@ -1437,7 +1442,7 @@ class AuloraApp(tk.Tk):
 
         if not messagebox.askyesno(
             "Confirmar disponibilidad",
-            f"¿Registrar {len(nuevas)} franjas para "
+            f"¿Registrar {len(nuevas)} {'franja' if len(nuevas) == 1 else 'franjas'} para "
             f"{profesor.nombre} {profesor.apellido}?"
         ):
             return
@@ -1456,7 +1461,8 @@ class AuloraApp(tk.Tk):
         )
         messagebox.showinfo(
             "Disponibilidad guardada",
-            f"Se registraron {len(nuevas)} franjas para "
+            f"Se {'registró' if len(nuevas) == 1 else 'registraron'} {len(nuevas)} "
+            f"{'franja' if len(nuevas) == 1 else 'franjas'} para "
             f"{profesor.nombre} {profesor.apellido}."
         )
 
@@ -1887,6 +1893,39 @@ class AuloraApp(tk.Tk):
         if detalle:
             mensaje += "\n\nPendientes:\n" + detalle
         messagebox.showinfo("Resultado de generación", mensaje)
+
+    def _preparar_ejemplo_completo(self):
+        """Genera todos los paralelos y matricula arrastres de ejemplo.
+
+        Devuelve (clases asignadas, materias pendientes, descripciones de arrastre).
+        """
+        clases = pendientes = 0
+        for grupo in sorted(self.grupos, key=lambda g: (g.nivel, g.paralelo)):
+            resultado = self.sistema.generar_horario_grupo(
+                grupo, self._franjas_de_jornada(grupo.jornada), self.aulas)
+            self._sincronizar_horarios()
+            clases += len(resultado["asignados"])
+            pendientes += len(resultado["pendientes"])
+
+        ejemplos = []
+        for nivel in (4, 5, 6):
+            estudiante = next(g for g in self.grupos
+                              if g.nivel == nivel and g.paralelo == "A").estudiantes[0]
+            materias = [m for g in sorted(self.grupos, key=lambda g: (g.nivel, g.paralelo))
+                        if g.nivel < nivel for m in g.materias]
+            for materia in materias:
+                try:
+                    estudiante.asignar_materia_arrastre(materia)
+                except ValueError:
+                    continue
+                ejemplos.append(
+                    f"{estudiante.nombre} {estudiante.apellido} ({estudiante.cedula}), "
+                    f"{nivel}° A, repite {materia.nombre}")
+                self._registrar_cambio(
+                    "Matrícula de arrastre", "Estudiante-Materia", ejemplos[-1],
+                    Estudiante, "asignar_materia_arrastre", "Ejemplo de la demostración")
+                break
+        return clases, pendientes, ejemplos
 
     def _generar_todos_horarios(self):
         """Genera secuencialmente todos los paralelos compartiendo docentes y aulas."""
