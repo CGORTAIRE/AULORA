@@ -11,6 +11,7 @@ class Estudiante(Persona):
         self.jornada = jornada
         self.__materias = []
         self.__materias_arrastre = []
+        self.__historial_academico = {}
         self.__carrera = None
 
     @property
@@ -66,6 +67,42 @@ class Estudiante(Persona):
         """Materias de niveles anteriores que el estudiante está repitiendo."""
         return list(self.__materias_arrastre)
 
+    @property
+    def historial_academico(self):
+        """Copia de los resultados académicos registrados por código de materia."""
+        return {codigo: dict(datos) for codigo, datos in self.__historial_academico.items()}
+
+    def registrar_resultado_academico(self, materia, resultado, calificacion=None):
+        """Registra el resultado de una materia cursada anteriormente.
+
+        resultado acepta únicamente 'Aprobada' o 'Reprobada'. No altera
+        automáticamente matrículas activas ni reemplaza el historial de otra materia.
+        """
+        if resultado not in ("Aprobada", "Reprobada"):
+            raise ValueError("El resultado debe ser Aprobada o Reprobada.")
+        if materia.nivel >= self.nivel:
+            raise ValueError("Solo se registran resultados de semestres anteriores.")
+        if self.__carrera is None:
+            raise ValueError("Primero debe asignarse una carrera al estudiante.")
+        if not any(m.codigo == materia.codigo for m in self.__carrera.consultar_materias()):
+            raise ValueError("La materia no pertenece a la carrera del estudiante.")
+        if materia in self.__materias:
+            raise ValueError("No se puede cambiar el resultado mientras la materia esté matriculada.")
+        if calificacion is not None:
+            try:
+                calificacion = float(calificacion)
+            except (TypeError, ValueError):
+                raise ValueError("La calificación debe ser numérica.") from None
+            if not 0 <= calificacion <= 10:
+                raise ValueError("La calificación debe estar entre 0 y 10.")
+        self.__historial_academico[materia.codigo] = {
+            "materia": materia.nombre,
+            "nivel": materia.nivel,
+            "resultado": resultado,
+            "calificacion": calificacion,
+        }
+        return True
+
     def asignar_materia_arrastre(self, materia):
         """Inscribe una materia pendiente de un nivel anterior.
 
@@ -74,6 +111,11 @@ class Estudiante(Persona):
         """
         if materia.nivel >= self.nivel:
             raise ValueError("El arrastre debe pertenecer a un semestre anterior")
+        historial = self.__historial_academico.get(materia.codigo)
+        if historial is None:
+            raise ValueError("No existe historial académico: registre primero la materia como reprobada.")
+        if historial["resultado"] != "Reprobada":
+            raise ValueError("Solo se permite arrastrar materias registradas como reprobadas.")
         if any(m.codigo == materia.codigo for m in self.__materias):
             raise ValueError("El estudiante ya cursa esa materia")
         if not materia.horarios:
