@@ -1,11 +1,13 @@
 class Materia:
 
-    def __init__(self, id_materia, codigo, nombre, creditos, nivel, tipo_aula=None):
+    def __init__(self, id_materia, codigo, nombre, creditos, nivel, tipo_aula=None, horas_semanales=None):
         self.__id_materia = id_materia
         self.__codigo = codigo
         self.nombre = nombre
         self.creditos = creditos
         self.__nivel = nivel
+        self.__horas_semanales = None
+        self.horas_semanales = horas_semanales
         self.__profesor = None  
         self.__horarios = []
         self.__estudiantes = []
@@ -41,8 +43,18 @@ class Materia:
 
     @property
     def horas_semanales(self):
-        """Horas de clase por semana: los créditos redondeados (mínimo 1)."""
-        return max(1, int(self.__creditos + 0.5))
+        """Horas semanales de docencia configuradas; no se deducen de los créditos."""
+        return getattr(self, "_Materia__horas_semanales", None)
+
+    @horas_semanales.setter
+    def horas_semanales(self, valor):
+        if valor in (None, ""):
+            self.__horas_semanales = None
+            return
+        numero = float(valor)
+        if numero <= 0 or numero > 40:
+            raise ValueError("Las horas semanales deben estar entre 0 y 40.")
+        self.__horas_semanales = numero
 
     @property
     def horas_programadas(self):
@@ -82,7 +94,7 @@ class Materia:
         
         print(f"Materia registrada: {self.__codigo} - {self.__nombre}")
 
-    def actualizar(self, nombre=None, creditos=None, nivel=None):
+    def actualizar(self, nombre=None, creditos=None, nivel=None, horas_semanales=None):
         
         if nombre is not None:
             self.nombre = nombre
@@ -90,6 +102,10 @@ class Materia:
             self.creditos = creditos
         if nivel is not None:
             self.nivel = nivel
+        if horas_semanales is not None:
+            if self.__horarios and float(horas_semanales) != self.horas_semanales:
+                raise ValueError("Libere los horarios antes de cambiar las horas semanales.")
+            self.horas_semanales = horas_semanales
 
     def asignar_profesor(self, profesor):
         if self.__horarios and profesor is not self.__profesor:
