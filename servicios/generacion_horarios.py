@@ -31,88 +31,90 @@ class ServicioGeneracionHorarios:
 
 
     def generar_nivel(self, carrera, nivel, estudiantes, materias, horarios, aulas, materias_grupo=None):
-        """Genera un horario común y completa matrículas parciales del grupo."""
+        """Genera las clases comunes del paralelo y matricula individualmente a quienes no tienen cruces."""
         grupo = [
             estudiante for estudiante in estudiantes
             if estudiante.nivel == nivel and estudiante.carrera is carrera
         ]
-        materias_validas = materias_grupo if materias_grupo is not None else carrera.consultar_materias()
+        materias_validas = (
+            materias_grupo if materias_grupo is not None
+            else carrera.consultar_materias()
+        )
         materias_nivel = [
             materia for materia in materias
             if materia.nivel == nivel and materia in materias_validas
         ]
         if not grupo:
-            return {"estudiantes": [], "asignados": [], "pendientes": [
-                (None, "No hay estudiantes inscritos en esa carrera y nivel")
-            ]}
+            return {
+                "estudiantes": [], "asignados": [],
+                "pendientes": [(None, "No hay estudiantes inscritos en esa carrera y nivel")]
+            }
 
         asignados, pendientes = [], []
         for materia in materias_nivel:
             faltantes = [e for e in grupo if materia not in e.materias]
-            if faltantes and materia.horas_semanales is None:
-                pendientes.append((materia, "No se han configurado las horas semanales de esta materia"))
-                continue
             if not faltantes:
                 continue
+            if materia.horas_semanales is None:
+                pendientes.append((materia, "No se han configurado las horas semanales de esta materia"))
+                continue
 
-            # La capacidad debe alcanzar para el grupo completo, incluso
-            # cuando las franjas de esa materia ya estaban creadas.
+            # El aula debe admitir el paralelo completo, no solo al primer alumno.
+            cantidad_grupo = len(materia.estudiantes) + len(faltantes)
             if materia.horarios and any(
                 franja.aula is None
-                or not franja.aula.tiene_capacidad_para(len(materia.estudiantes) + len(faltantes))
+                or not franja.aula.tiene_capacidad_para(cantidad_grupo)
                 for franja in materia.horarios
             ):
-                pendientes.append((materia, "El aula no tiene capacidad para todo el grupo"))
+                pendientes.append((materia, "El aula no tiene capacidad para todo el paralelo"))
                 continue
 
-            # Primero valida a todos los estudiantes que todavía no están inscritos.
-            conflicto = next(
-                (motivo for estudiante in faltantes
-                 if (motivo := estudiante.motivo_rechazo(materia)) is not None),
-                None
-            )
-            if conflicto:
-                pendientes.append((materia, conflicto))
+            compatibles = []
+            for estudiante in faltantes:
+                motivo = estudiante.motivo_rechazo(materia)
+                if motivo:
+                    pendientes.append((
+                        materia,
+                        f"{estudiante.nombre} {estudiante.apellido}: {motivo}"
+                    ))
+                else:
+                    compatibles.append(estudiante)
+
+            if not compatibles:
                 continue
 
-            # Si la materia aún no tiene todas sus horas, programa usando
-            # un estudiante que todavía no esté matriculado.
+            # Se programa una sola agenda común para el paralelo, usando
+            # un estudiante compatible como referencia para evitar cruces.
+            nuevos = []
             if materia.horas_programadas < materia.horas_semanales:
                 resultado = self.generar(
-                    faltantes[0], [materia], horarios, aulas,
+                    compatibles[0], [materia], horarios, aulas,
                     capacidad_requerida=len(grupo)
                 )
                 if resultado["pendientes"]:
                     pendientes.extend(resultado["pendientes"])
                     continue
                 nuevos = resultado["asignados"]
-            else:
-                nuevos = []
 
-            # Completa las matrículas que faltan en las franjas ya creadas.
-            matriculados = []
-            for estudiante in faltantes[1:] if nuevos else faltantes:
-                if estudiante.asignar_materia(materia):
-                    matriculados.append(estudiante)
-
-            if nuevos:
-                # El primer faltante ya fue matriculado por generar().
-                matriculados.insert(0, faltantes[0])
-
-            if len(matriculados) != len(faltantes):
-                for estudiante in matriculados:
-                    estudiante.retirar_materia(materia)
-                for _, franja, _ in nuevos:
-                    self.__sistema.liberar_horario(franja)
-                pendientes.append((materia, "No se pudo completar la matrícula de todo el grupo"))
-                continue
+            # El primer compatible ya quedó matriculado al generar nuevas clases.
+            por_matricular = compatibles[1:] if nuevos else compatibles
+            for estudiante in por_matricular:
+                if not estudiante.asignar_materia(materia):
+                    pendientes.append((
+                        materia,
+                        f"{estudiante.nombre} {estudiante.apellido}: no se pudo completar la matrícula"
+                    ))
 
             asignados.extend(
                 (materia, franja, franja.aula)
                 for franja in materia.horarios
             )
 
-        return {"estudiantes": grupo, "asignados": asignados, "pendientes": pendientes}
+        return {
+            "estudiantes": grupo,
+            "asignados": asignados,
+            "pendientes": pendientes
+        }
 
 
     def generar_grupo(self, grupo, horarios, aulas):
