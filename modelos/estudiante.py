@@ -95,7 +95,8 @@ class Estudiante(Persona):
                 raise ValueError("La calificación debe ser numérica.") from None
             if not 0 <= calificacion <= 10:
                 raise ValueError("La calificación debe estar entre 0 y 10.")
-        if not hasattr(self, "_Estudiante__historial_academico"):\n            self.__historial_academico = {}\n        self.__historial_academico[materia.codigo] = {
+        if not hasattr(self, "_Estudiante__historial_academico"):
+            self.__historial_academico = {}\n        self.__historial_academico[materia.codigo] = {
             "materia": materia.nombre,
             "nivel": materia.nivel,
             "resultado": resultado,
