@@ -182,6 +182,13 @@ class AuloraApp(tk.Tk):
             pagina.pack_forget()
         self.paginas[nombre].pack(fill="both", expand=True)
 
+    def _ir_a_asignaciones(self, indice=0):
+        """Abre Asignaciones directamente en la etapa solicitada."""
+        self._mostrar_pagina("Asignaciones")
+        notebook = getattr(self, "notebook_asignaciones", None)
+        if notebook is not None:
+            notebook.select(max(0, min(indice, len(notebook.tabs()) - 1)))
+
     def _encabezado_pagina(self, parent, titulo, descripcion):
         tk.Label(
             parent, text=titulo, bg="#f4f7fb", fg="#15345b",
@@ -193,8 +200,29 @@ class AuloraApp(tk.Tk):
         ).pack(anchor="w", padx=25, pady=(0, 16))
 
     def _crear_inicio(self):
-        """Pantalla de bienvenida con una ruta sencilla para el administrador."""
-        frame = self.paginas["Inicio"]
+        """Panel principal desplazable con accesos directos a cada flujo."""
+        pagina = self.paginas["Inicio"]
+        canvas = tk.Canvas(pagina, bg="#f4f7fb", highlightthickness=0, borderwidth=0)
+        barra = ttk.Scrollbar(pagina, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=barra.set)
+        barra.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        frame = tk.Frame(canvas, bg="#f4f7fb")
+        ventana_canvas = canvas.create_window((0, 0), window=frame, anchor="nw")
+
+        def ajustar_region(_evento=None):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        def ajustar_ancho(evento):
+            canvas.itemconfigure(ventana_canvas, width=evento.width)
+
+        def rueda(evento):
+            canvas.yview_scroll(int(-1 * (evento.delta / 120)), "units")
+
+        frame.bind("<Configure>", ajustar_region)
+        canvas.bind("<Configure>", ajustar_ancho)
+        canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", rueda))
+        canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
         self._encabezado_pagina(
             frame, "Bienvenido a AULORA",
             "Sistema para registrar información académica y organizar horarios."
@@ -215,12 +243,30 @@ class AuloraApp(tk.Tk):
             wraplength=760, justify="left"
         ).pack(anchor="w", pady=(0, 12))
 
+        accesos = tk.Frame(frame, bg="#f4f7fb")
+        accesos.pack(fill="x", padx=24, pady=(0, 12))
+        tk.Button(accesos, text="Ir a registros", command=lambda: self._mostrar_pagina("Registros"),
+                  bg="#e8eef6", fg="#15345b", relief="flat", padx=12, pady=7,
+                  cursor="hand2").pack(side="left", padx=(0, 7))
+        tk.Button(accesos, text="Preparar asignaciones", command=lambda: self._ir_a_asignaciones(0),
+                  bg="#e8eef6", fg="#15345b", relief="flat", padx=12, pady=7,
+                  cursor="hand2").pack(side="left", padx=7)
+        tk.Button(accesos, text="Generar horarios", command=lambda: self._ir_a_asignaciones(1),
+                  bg="#e8eef6", fg="#15345b", relief="flat", padx=12, pady=7,
+                  cursor="hand2").pack(side="left", padx=7)
+        tk.Button(accesos, text="Consultar horarios", command=lambda: self._ir_a_asignaciones(2),
+                  bg="#e8eef6", fg="#15345b", relief="flat", padx=12, pady=7,
+                  cursor="hand2").pack(side="left", padx=7)
+        tk.Button(accesos, text="Historial", command=lambda: self._mostrar_pagina("Historial"),
+                  bg="#e8eef6", fg="#15345b", relief="flat", padx=12, pady=7,
+                  cursor="hand2").pack(side="left", padx=7)
+
         pasos = [
-            ("1. Registrar información", "Crea carreras, materias, docentes, aulas y estudiantes.", "Registros"),
-            ("2. Preparar asignaciones", "Relaciona materias, docentes y disponibilidad; inscribe estudiantes y registra materias de arrastre.", "Asignaciones"),
-            ("3. Generar o consultar horarios", "Genera por semestre y paralelo; consulta horarios de estudiantes y docentes.", "Asignaciones"),
+            ("1. Registrar información", "Crea carreras, materias, docentes, aulas y estudiantes.", "Registros", None),
+            ("2. Preparar asignaciones", "Relaciona materias, docentes y disponibilidad; inscribe estudiantes y registra materias de arrastre.", "Asignaciones", 0),
+            ("3. Generar o consultar horarios", "Genera por semestre y paralelo; consulta horarios de estudiantes y docentes.", "Asignaciones", 1),
         ]
-        for titulo, descripcion, destino in pasos:
+        for titulo, descripcion, destino, pestaña in pasos:
             fila = tk.Frame(guia, bg="#f4f7fb", padx=12, pady=9)
             fila.pack(fill="x", pady=4)
             texto = tk.Frame(fila, bg="#f4f7fb")
@@ -230,7 +276,7 @@ class AuloraApp(tk.Tk):
             tk.Label(texto, text=descripcion, bg="#f4f7fb", fg="#667085",
                      font=("Segoe UI", 9)).pack(anchor="w")
             tk.Button(
-                fila, text="Abrir", command=lambda n=destino: self._mostrar_pagina(n),
+                fila, text="Abrir", command=lambda n=destino, p=pestaña: self._ir_a_asignaciones(p) if p is not None else self._mostrar_pagina(n),
                 bg="#1f5b91", fg="white", activebackground="#17466f",
                 activeforeground="white", relief="flat", padx=15, pady=6,
                 cursor="hand2"
@@ -297,8 +343,7 @@ class AuloraApp(tk.Tk):
             tarjeta = tk.Frame(
                 frame, bg="white", highlightbackground="#dce4ee",
                 highlightthickness=1, padx=18, pady=14
-            )
-            tarjeta.pack(fill="x", padx=24, pady=7)
+            )            tarjeta.pack(fill="x", padx=24, pady=7)
             tk.Label(
                 tarjeta, text=titulo, bg="white", fg="#15345b",
                 font=("Segoe UI", 11, "bold")
@@ -598,7 +643,6 @@ class AuloraApp(tk.Tk):
         if isinstance(objeto, Aula) and objeto.horarios_ocupados:
             return "El aula tiene horarios asignados."
         return None
-
     def _liberar_horario(self):
         horario = self._seleccion("Horarios")
         if horario is None:
@@ -621,6 +665,7 @@ class AuloraApp(tk.Tk):
 
         notebook = ttk.Notebook(frame)
         notebook.pack(fill="both", expand=True, padx=22, pady=(0, 8))
+        self.notebook_asignaciones = notebook
 
         def pestana_desplazable(titulo):
             """Crea una pestaña con desplazamiento vertical para ventanas pequeñas."""
@@ -897,8 +942,7 @@ class AuloraApp(tk.Tk):
         self.cmb_estudiante_consulta = self._combo(consulta, "Estudiante")
         ttk.Button(
             consulta, text="CONSULTAR HORARIO",
-            command=self._ver_horario_desde_consulta
-        ).pack(anchor="w", pady=(7, 0))
+            command=self._ver_horario_desde_consulta        ).pack(anchor="w", pady=(7, 0))
         consulta_docente = seccion(
             consultar, "Docente",
             "Consulta todas las clases asignadas al profesor seleccionado."
@@ -1197,8 +1241,7 @@ class AuloraApp(tk.Tk):
             ]
             return next((area for palabras, area in reglas if any(p in nombre for p in palabras)), "Gestión TI")
 
-        for indice, materia in enumerate(self.materias):
-            area = especialidad_para(materia)
+        for indice, materia in enumerate(self.materias):            area = especialidad_para(materia)
             candidatos = [p for p in self.profesores if p.especialidad == area]
             materia.asignar_profesor(candidatos[indice % len(candidatos)])
 
@@ -1498,7 +1541,6 @@ class AuloraApp(tk.Tk):
             )
         self._refrescar_relaciones()
         self._refrescar_inicio()
-
         mensaje = f"Estudiantes inscritos: {len(inscritos)}"
         if errores:
             mensaje += "\n\nNo se pudieron inscribir:\n" + "\n".join(errores)
@@ -1797,8 +1839,7 @@ class AuloraApp(tk.Tk):
         horarios = self.horarios
         grupo = next((g for g in self.grupos if estudiante in g.estudiantes), None)
         if grupo is not None:
-            materia = next((m for m in grupo.materias if m.codigo == materia.codigo), materia)
-            horarios = [h for h in grupo.horarios] + self._franjas_de_jornada(grupo.jornada)
+            materia = next((m for m in grupo.materias if m.codigo == materia.codigo), materia)            horarios = [h for h in grupo.horarios] + self._franjas_de_jornada(grupo.jornada)
         resultado = self.sistema.matricular(estudiante, materia, horarios, self.aulas)
         if resultado["pendientes"]:
             messagebox.showerror("Matrícula rechazada", resultado["pendientes"][0][1]); return
