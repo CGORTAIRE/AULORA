@@ -82,6 +82,35 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
         horario = Horario(4, "Jueves", "10:00", "12:00")
         self.assertTrue(sistema.asignar_horario(horario, self.materia, self.profesor, self.aula))
 
+    def test_generacion_rechaza_materia_sin_horas_configuradas(self):
+        sistema = SistemaAulora()
+        materia = Materia(90, "SIN-HORAS", "Materia sin horas", 3, 3)
+        materia.asignar_profesor(self.profesor)
+        estudiante = Estudiante(90, "0090", "Luis", "Mora", 3)
+        resultado = sistema.generar_horario_estudiante(
+            estudiante, [materia],
+            [Horario(90, "Lunes", "08:00", "09:00")], [self.aula]
+        )
+        self.assertEqual(len(resultado["pendientes"]), 1)
+        self.assertEqual(estudiante.materias, [])
+
+    def test_generacion_no_crea_cruces_entre_horas_de_la_misma_materia(self):
+        sistema = SistemaAulora()
+        materia = Materia(91, "DOS-HORAS", "Materia dos horas", 2, 3,
+                          horas_semanales=2)
+        materia.asignar_profesor(self.profesor)
+        estudiante = Estudiante(91, "0091", "Ana", "Vera", 3)
+        franjas = [
+            Horario(91, "Lunes", "08:00", "09:00"),
+            Horario(92, "Lunes", "08:30", "09:30"),
+        ]
+        resultado = sistema.generar_horario_estudiante(
+            estudiante, [materia], franjas, [self.aula]
+        )
+        self.assertEqual(len(resultado["pendientes"]), 1)
+        self.assertEqual(materia.horarios, [])
+        self.assertTrue(all(h.estado == "Libre" for h in franjas))
+
     def test_generacion_automatica_asigna_horario_al_estudiante(self):
         sistema = SistemaAulora()
         estudiante = Estudiante(5, "0005", "Luis", "Mora", 3)
