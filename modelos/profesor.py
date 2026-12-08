@@ -47,12 +47,12 @@ class Profesor(Persona):
         if inicio >= fin:
             raise ValueError("La hora de inicio debe ser menor que la hora de fin")
 
+        if (dia, inicio, fin) in self.__disponibilidad:
+            return
         for dia_existente, inicio_existente, fin_existente in self.__disponibilidad:
             if dia_existente == dia and inicio < fin_existente and inicio_existente < fin:
                 raise ValueError("La franja se cruza con otra disponibilidad registrada.")
-
-        if (dia, inicio, fin) not in self.__disponibilidad:
-            self.__disponibilidad.append((dia, inicio, fin))
+        self.__disponibilidad.append((dia, inicio, fin))
 
     def registrar(self):
         """Implementación concreta del método abstracto Persona.registrar."""
