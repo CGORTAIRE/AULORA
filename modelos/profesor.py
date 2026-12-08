@@ -68,9 +68,11 @@ class Profesor(Persona):
     def consultar_disponibilidad(self, horario):
         """True si la franja está dentro de su disponibilidad y sin cruces.
 
-        Un docente sin franjas declaradas se considera disponible siempre.
+        Un docente sin franjas declaradas no puede recibir asignaciones.
         """
-        if self.__disponibilidad and not any(
+        if not self.__disponibilidad:
+            return False
+        if not any(
             dia == horario.dia_semana
             and inicio <= horario.hora_inicio and horario.hora_fin <= fin
             for dia, inicio, fin in self.__disponibilidad
