@@ -210,6 +210,8 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
 
     def test_no_programa_una_clase_que_cruza_a_un_matriculado(self):
         otro = Profesor(2, "0009", "Eva", "Ruiz")
+        for dia in ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"):
+            otro.agregar_disponibilidad(dia, "07:00", "22:00")
         otra_aula = Aula(2, "A-2", "Aula 2", 30, "Teoría")
         segunda = Materia(2, "BD", "Datos", 4, 3, horas_semanales=2)
         alumno = Estudiante(1, "001", "Luis", "Mora", 3)
