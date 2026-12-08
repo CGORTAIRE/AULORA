@@ -52,9 +52,9 @@ class Materia:
             self.__horas_semanales = None
             return
         numero = float(valor)
-        if numero <= 0 or numero > 40:
-            raise ValueError("Las horas semanales deben estar entre 0 y 40.")
-        self.__horas_semanales = numero
+        if numero <= 0 or numero > 40 or not numero.is_integer():
+            raise ValueError("Las horas semanales deben ser un número entero entre 1 y 40.")
+        self.__horas_semanales = int(numero)
 
     @property
     def horas_programadas(self):
