@@ -1219,9 +1219,9 @@ class AuloraApp(tk.Tk):
         )
         messagebox.showinfo(
             "Malla de demostración cargada",
-            "Se cargaron los 8 semestres y 45 asignaturas de la malla TI 2024.\\n"
+            "Se cargaron los 8 semestres y 45 asignaturas de la malla TI 2024.\n"
             "También se crearon 24 paralelos, 720 estudiantes, 30 docentes "
-            "ficticios, 18 aulas y franjas para tres jornadas.\\n\\n"
+            "ficticios, 18 aulas y franjas para tres jornadas.\n\n"
             "Las asignaciones de docentes, disponibilidad y recursos son datos de prueba, "
             "no información oficial de la ULEAM. Las horas semanales se estiman solo "
             "para demostrar el generador; deben reemplazarse por las horas oficiales."
@@ -1444,7 +1444,7 @@ class AuloraApp(tk.Tk):
                 franja.dia_semana, franja.hora_inicio, franja.hora_fin
             )
 
-        detalle = "\\n".join(self._franja(franja) for franja in nuevas)
+        detalle = "\n".join(self._franja(franja) for franja in nuevas)
         self._registrar_cambio(
             "Disponibilidad grupal", "Profesor",
             f"{profesor.nombre} {profesor.apellido}: {detalle}",
@@ -1620,8 +1620,8 @@ class AuloraApp(tk.Tk):
         if bloqueadas:
             messagebox.showwarning(
                 "No se puede cambiar el docente",
-                "Primero libera los horarios de estas materias:\\n"
-                + "\\n".join(bloqueadas)
+                "Primero libera los horarios de estas materias:\n"
+                + "\n".join(bloqueadas)
             )
             return
 
@@ -1886,7 +1886,7 @@ class AuloraApp(tk.Tk):
         messagebox.showinfo("Resultado de generación", mensaje)
 
     def _generar_todos_horarios(self):
-        """Genera secuencialmente los 24 paralelos compartiendo docentes y aulas."""
+        """Genera secuencialmente todos los paralelos compartiendo docentes y aulas."""
         if not self.grupos:
             messagebox.showwarning("Sin grupos", "Primero registra o carga los grupos académicos.")
             return
@@ -1925,13 +1925,13 @@ class AuloraApp(tk.Tk):
         self._refrescar_relaciones()
         self._refrescar_inicio()
 
-        detalle = "\\n".join(resumen)
+        detalle = "\n".join(resumen)
         messagebox.showinfo(
             "Resultado de generación integral",
-            f"Paralelos procesados: {len(self.grupos)}\\n"
-            f"Clases asignadas: {total_asignados}\\n"
-            f"Materias pendientes: {total_pendientes}\\n\\n"
-            f"Detalle por paralelo:\\n{detalle}"
+            f"Paralelos procesados: {len(self.grupos)}\n"
+            f"Clases asignadas: {total_asignados}\n"
+            f"Materias pendientes: {total_pendientes}\n\n"
+            f"Detalle por paralelo:\n{detalle}"
         )
 
     def _crear_historial(self):
