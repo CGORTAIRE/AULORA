@@ -10,6 +10,10 @@ def main():
     carrera.agregar_materia(bd)
 
     profesor = Profesor(1, "1300000001", "Jharol", "Ormaza")
+    # La disponibilidad debe registrarse antes de asignar clases.
+    # El lunes permite demostrar el conflicto h2 y el martes permite asignar BD.
+    profesor.agregar_disponibilidad("Lunes", "08:00", "11:00")
+    profesor.agregar_disponibilidad("Martes", "08:00", "10:00")
     poo.asignar_profesor(profesor)
     bd.asignar_profesor(profesor)
 
