@@ -21,8 +21,10 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
     def setUp(self):
         self.servicio = ServicioAsignacionHorarios()
         self.profesor = Profesor(1, "0001", "Ana", "Pérez")
+        for dia in ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"):
+            self.profesor.agregar_disponibilidad(dia, "07:00", "22:00")
         self.aula = Aula(1, "A-1", "Aula 1", 30, "Teoría")
-        self.materia = Materia(1, "POO", "Programación", 4, 3)
+        self.materia = Materia(1, "POO", "Programación", 4, 3, horas_semanales=4)
 
     def test_asigna_si_no_existen_conflictos(self):
         horario = Horario(1, "Lunes", "08:00", "10:00")
@@ -83,7 +85,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
     def test_generacion_automatica_asigna_horario_al_estudiante(self):
         sistema = SistemaAulora()
         estudiante = Estudiante(5, "0005", "Luis", "Mora", 3)
-        materia = Materia(5, "POO", "Programación", 2, 3)
+        materia = Materia(5, "POO", "Programación", 2, 3, horas_semanales=2)
         materia.asignar_profesor(self.profesor)
         horarios = [
             Horario(5, "Lunes", "08:00", "10:00"),
@@ -133,6 +135,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
 
     def test_generacion_no_duplica_franjas_entre_estudiantes(self):
         self.materia.creditos = 2
+        self.materia.horas_semanales = 2
         sistema = SistemaAulora()
         self.materia.asignar_profesor(self.profesor)
         franjas = [Horario(1, "Lunes", "08:00", "10:00"), Horario(2, "Martes", "08:00", "10:00")]
@@ -157,7 +160,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
         self.assertTrue(dos.asignar_materia(self.materia))
 
     def test_respeta_tipo_de_aula(self):
-        practica = Materia(8, "LAB", "Redes", 3, 3, "Laboratorio")
+        practica = Materia(8, "LAB", "Redes", 3, 3, "Laboratorio", horas_semanales=2)
         horario = Horario(1, "Lunes", "08:00", "10:00")
         self.assertFalse(self.servicio.asignar(horario, practica, self.profesor, self.aula))
 
@@ -179,7 +182,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
     def test_no_programa_una_clase_que_cruza_a_un_matriculado(self):
         otro = Profesor(2, "0009", "Eva", "Ruiz")
         otra_aula = Aula(2, "A-2", "Aula 2", 30, "Teoría")
-        segunda = Materia(2, "BD", "Datos", 4, 3)
+        segunda = Materia(2, "BD", "Datos", 4, 3, horas_semanales=2)
         alumno = Estudiante(1, "001", "Luis", "Mora", 3)
         self.servicio.asignar(Horario(1, "Lunes", "08:00", "10:00"), self.materia, self.profesor, self.aula)
         alumno.asignar_materia(self.materia)
@@ -208,6 +211,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
 
     def test_programa_horas_semanales_en_dias_distintos(self):
         self.materia.creditos = 3.33
+        self.materia.horas_semanales = 3
         self.materia.asignar_profesor(self.profesor)
         alumno = Estudiante(1, "001", "Luis", "Mora", 3)
         franjas = [Horario(i, dia, inicio, fin)
@@ -233,7 +237,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
     def test_generacion_automatica_para_toda_la_carrera_y_nivel(self):
         sistema = SistemaAulora()
         carrera = Carrera(10, "TI", "Tecnologías", "Facultad")
-        materia = Materia(10, "POO", "Programación Orientada a Objetos", 2, 1)
+        materia = Materia(10, "POO", "Programación Orientada a Objetos", 2, 1, horas_semanales=2)
         materia.asignar_profesor(self.profesor)
         carrera.agregar_materia(materia)
         estudiantes = [
@@ -262,7 +266,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
     def test_generacion_de_nivel_completa_matriculas_parciales(self):
         sistema = SistemaAulora()
         carrera = Carrera(12, "TI", "Tecnologías", "Facultad")
-        materia = Materia(12, "POO", "Programación", 1, 1)
+        materia = Materia(12, "POO", "Programación", 1, 1, horas_semanales=1)
         materia.asignar_profesor(self.profesor)
         carrera.agregar_materia(materia)
         estudiantes = [
@@ -286,7 +290,7 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
     def test_generacion_de_nivel_respeta_capacidad_del_aula(self):
         sistema = SistemaAulora()
         carrera = Carrera(11, "TI", "Tecnologías", "Facultad")
-        materia = Materia(11, "BD", "Bases de Datos", 1, 1)
+        materia = Materia(11, "BD", "Bases de Datos", 1, 1, horas_semanales=1)
         materia.asignar_profesor(self.profesor)
         carrera.agregar_materia(materia)
         estudiantes = [
@@ -318,6 +322,8 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
     def test_cambiar_docente_se_aplica_a_toda_la_materia(self):
         sistema, clases = self._materia_con_dos_clases()
         nuevo = Profesor(9, "0009", "Eva", "Ruiz")
+        for dia in ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"):
+            nuevo.agregar_disponibilidad(dia, "07:00", "22:00")
         self.assertTrue(sistema.editar_horario(clases[0], "Lunes", "08:00", "09:00", nuevo, self.aula))
         self.assertTrue(all(c.profesor is nuevo for c in clases))
         self.assertEqual(self.profesor.horarios_asignados, [])
