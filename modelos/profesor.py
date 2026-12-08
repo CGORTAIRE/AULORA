@@ -58,12 +58,14 @@ class Profesor(Persona):
         """Implementación concreta del método abstracto Persona.registrar."""
         print(f"Profesor registrado: {self.nombre} {self.apellido}")
 
-    def actualizar(self, nombre=None, apellido=None):
-        # Parámetros opcionales para actualizar uno o ambos datos.
+    def actualizar(self, nombre=None, apellido=None, especialidad=None):
+        """Actualiza datos personales y especialidad del docente."""
         if nombre is not None:
             self.nombre = nombre
         if apellido is not None:
             self.apellido = apellido
+        if especialidad is not None:
+            self.especialidad = especialidad
 
     def consultar_disponibilidad(self, horario):
         """True si la franja está dentro de su disponibilidad y sin cruces.
