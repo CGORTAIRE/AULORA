@@ -194,6 +194,27 @@ def main():
         and horario_conflicto_docente.estado == "Libre"
     )
 
+    docente_aula = Profesor(
+        10, "1300000010", "Rosa", "Díaz", "Laboratorio"
+    )
+    docente_aula.agregar_disponibilidad("Viernes", "08:00", "10:00")
+    materia_conflicto_aula = Materia(
+        10, "CON-AULA", "Conflicto de aula", 2, 1,
+        tipo_aula="Laboratorio", horas_semanales=1
+    )
+    materia_conflicto_aula.asignar_profesor(docente_aula)
+    horario_conflicto_aula = fabrica.crear(
+        31, "Viernes", "08:30", "09:30"
+    )
+    prueba.comprobar(
+        "Rechaza cruce de horario del aula",
+        not sistema.asignar_horario(
+            horario_conflicto_aula, materia_conflicto_aula,
+            docente_aula, aula_laboratorio
+        )
+        and horario_conflicto_aula.estado == "Libre"
+    )
+
     # Debe rechazarse: el aula de teoría no cumple el tipo solicitado.
     horario_tipo = fabrica.crear(4, "Viernes", "10:00", "11:00")
     prueba.comprobar(
