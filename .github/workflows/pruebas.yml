@@ -17,6 +17,8 @@ jobs:
         with:
           python-version: "3.11"
       - name: Comprobar sintaxis
-        run: python -m compileall -q modelos servicios interfaz.py
-      - name: Ejecutar pruebas
+        run: python -m compileall -q main.py modelos servicios interfaz.py
+      - name: Ejecutar pruebas unitarias
         run: python -m unittest discover -s tests -v
+      - name: Ejecutar prueba integral de main
+        run: python main.py
