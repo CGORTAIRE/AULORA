@@ -830,6 +830,11 @@ class AuloraApp(tk.Tk):
             font=("Segoe UI", 10, "bold"), cursor="hand2"
         ).pack(anchor="w", pady=(8, 2))
 
+        ttk.Button(
+            grupo, text="GENERAR AUTOMÁTICAMENTE TODOS LOS PARALELOS",
+            command=self._generar_todos_horarios
+        ).pack(anchor="w", pady=(5, 2))
+
         manual = ttk.LabelFrame(generar, text="Opciones manuales", padding=12)
         manual.pack(fill="x", pady=10)
         ttk.Label(
@@ -1879,6 +1884,55 @@ class AuloraApp(tk.Tk):
         if detalle:
             mensaje += "\n\nPendientes:\n" + detalle
         messagebox.showinfo("Resultado de generación", mensaje)
+
+    def _generar_todos_horarios(self):
+        """Genera secuencialmente los 24 paralelos compartiendo docentes y aulas."""
+        if not self.grupos:
+            messagebox.showwarning("Sin grupos", "Primero registra o carga los grupos académicos.")
+            return
+        if not messagebox.askyesno(
+            "Generación integral",
+            f"Se procesarán {len(self.grupos)} paralelos en orden. "
+            "Docentes y aulas serán recursos compartidos y se validarán sus cruces. "
+            "¿Continuar?"
+        ):
+            return
+
+        total_asignados = 0
+        total_pendientes = 0
+        resumen = []
+        for grupo in sorted(self.grupos, key=lambda g: (g.nivel, g.paralelo)):
+            franjas = self._franjas_de_jornada(grupo.jornada)
+            resultado = self.sistema.generar_horario_grupo(grupo, franjas, self.aulas)
+            asignados = len(resultado["asignados"])
+            pendientes = len(resultado["pendientes"])
+            total_asignados += asignados
+            total_pendientes += pendientes
+            resumen.append(
+                f"{grupo.nivel}° {grupo.paralelo}: {asignados} clases, "
+                f"{pendientes} pendientes"
+            )
+            if asignados:
+                self._registrar_cambio(
+                    "Generación integral", "Grupo académico",
+                    grupo.nombre, SistemaAulora, "generar_horario_grupo",
+                    f"{asignados} clases asignadas; {pendientes} pendientes"
+                )
+
+        self._sincronizar_horarios()
+        self._guardar()
+        self._refrescar("Horarios")
+        self._refrescar_relaciones()
+        self._refrescar_inicio()
+
+        detalle = "\\n".join(resumen)
+        messagebox.showinfo(
+            "Resultado de generación integral",
+            f"Paralelos procesados: {len(self.grupos)}\\n"
+            f"Clases asignadas: {total_asignados}\\n"
+            f"Materias pendientes: {total_pendientes}\\n\\n"
+            f"Detalle por paralelo:\\n{detalle}"
+        )
 
     def _crear_historial(self):
         frame = self.paginas["Historial"]
