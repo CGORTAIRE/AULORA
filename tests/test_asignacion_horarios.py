@@ -115,6 +115,16 @@ class ServicioAsignacionHorariosTest(unittest.TestCase):
         self.assertEqual(self.aula.horarios_ocupados, [])
         self.assertEqual(self.materia.horarios, [])
 
+    def test_primera_asignacion_fija_docente_responsable(self):
+        horario = Horario(20, "Lunes", "08:00", "10:00")
+        otro = Profesor(20, "0020", "Eva", "Ruiz")
+        self.assertIsNone(self.materia.profesor)
+        self.assertTrue(self.servicio.asignar(horario, self.materia, self.profesor, self.aula))
+        self.assertIs(self.materia.profesor, self.profesor)
+        segunda = Horario(21, "Martes", "08:00", "10:00")
+        self.assertFalse(self.servicio.asignar(segunda, self.materia, otro, self.aula))
+        self.assertEqual(segunda.estado, "Libre")
+
     def test_rechaza_profesor_distinto_al_de_la_materia(self):
         self.materia.asignar_profesor(self.profesor)
         otro = Profesor(9, "0009", "Eva", "Ruiz")
