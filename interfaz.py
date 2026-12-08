@@ -1103,13 +1103,6 @@ class AuloraApp(tk.Tk):
             for i, (nombre, apellido, especialidad) in enumerate(docentes_demo, start=1)
         ]
 
-        # Disponibilidad amplia de demostración: los docentes ficticios
-        # pueden impartir clases de lunes a sábado. En datos reales el usuario
-        # debe registrar las franjas efectivas de cada docente.
-        for profesor in self.profesores:
-            for dia in DIAS:
-                profesor.agregar_disponibilidad(dia, "07:00", "22:00")
-
         def especialidad_para(materia):
             nombre = materia.nombre.lower()
             reglas = [
@@ -1201,6 +1194,13 @@ class AuloraApp(tk.Tk):
             ("18:00", "19:00"), ("19:00", "20:00"),
             ("20:00", "21:00"), ("21:00", "22:00"),
         ]
+        # Disponibilidad ficticia en las franjas de demostración.
+        # En un registro real deben sustituirse por la disponibilidad de cada docente.
+        for profesor in self.profesores:
+            for dia in DIAS:
+                for inicio, fin in franjas_dia:
+                    profesor.agregar_disponibilidad(dia, inicio, fin)
+
         self.horarios = [
             self.fabrica.crear(
                 indice + 1, DIAS[indice // len(franjas_dia)],
