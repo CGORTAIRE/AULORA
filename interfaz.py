@@ -816,9 +816,10 @@ class AuloraApp(tk.Tk):
 
         grupo = seccion(
             generar, "Generación automática del grupo",
-            "AULORA utiliza el profesor responsable de cada materia, busca franjas libres "
-            "y elige el aula compatible de menor capacidad que pueda recibir al grupo. "
-            "No necesitas seleccionar un aula para cada clase."
+            "Antes de generar, cada materia debe tener horas semanales configuradas y "
+            "un docente responsable con disponibilidad registrada. AULORA busca franjas "
+            "sin cruces y selecciona automáticamente el aula compatible más pequeña "
+            "que pueda recibir al paralelo."
         )
         self.cmb_grupo = self._combo(grupo, "Semestre · paralelo · jornada")
         ttk.Button(grupo, text="Editar una asignación generada",
