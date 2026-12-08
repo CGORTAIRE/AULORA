@@ -96,7 +96,7 @@ class Estudiante(Persona):
         print(f"Estudiante registrado: {self.nombre} {self.apellido}")
 
     def actualizar(self, nombre=None, apellido=None, nivel=None):
-        # Parámetros opcionales: forma de sobre carga admitida por Python.
+        # Parámetros opcionales para actualizar uno o varios datos.
         if nombre is not None:
             self.nombre = nombre
         if apellido is not None:
