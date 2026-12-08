@@ -86,18 +86,28 @@ class ServicioGeneracionHorarios:
             # Se programa una sola agenda común para el paralelo, usando
             # un estudiante compatible como referencia para evitar cruces.
             nuevos = []
+            primer_matriculado = None
             if materia.horas_programadas < materia.horas_semanales:
-                resultado = self.generar(
-                    compatibles[0], [materia], horarios, aulas,
-                    capacidad_requerida=len(grupo)
-                )
-                if resultado["pendientes"]:
-                    pendientes.extend(resultado["pendientes"])
+                ultimo_motivo = "No se encontró una franja compatible"
+                for candidato in compatibles:
+                    resultado = self.generar(
+                        candidato, [materia], horarios, aulas,
+                        capacidad_requerida=len(grupo)
+                    )
+                    if not resultado["pendientes"]:
+                        nuevos = resultado["asignados"]
+                        primer_matriculado = candidato
+                        break
+                    ultimo_motivo = resultado["pendientes"][0][1]
+                if primer_matriculado is None:
+                    pendientes.append((materia, ultimo_motivo))
                     continue
-                nuevos = resultado["asignados"]
 
-            # El primer compatible ya quedó matriculado al generar nuevas clases.
-            por_matricular = compatibles[1:] if nuevos else compatibles
+            # El alumno usado como referencia ya quedó matriculado al generar.
+            por_matricular = [
+                estudiante for estudiante in compatibles
+                if estudiante is not primer_matriculado
+            ]
             for estudiante in por_matricular:
                 if not estudiante.asignar_materia(materia):
                     pendientes.append((
