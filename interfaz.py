@@ -513,7 +513,8 @@ class AuloraApp(tk.Tk):
                                           horas_semanales=float(datos["horas_semanales"]))
                         objeto.tipo_aula = datos["tipo_aula"]
                     elif nombre == "Profesores":
-                        objeto.actualizar(nombre=datos["nombre"], apellido=datos["apellido"])
+                        objeto.actualizar(nombre=datos["nombre"], apellido=datos["apellido"],
+                                          especialidad=datos["especialidad"])
                     elif nombre == "Aulas":
                         ocupacion = max((len(h.materia.estudiantes) for h in objeto.horarios_ocupados), default=0)
                         if int(datos["capacidad"]) < ocupacion:
@@ -532,7 +533,8 @@ class AuloraApp(tk.Tk):
                                         float(datos["creditos"]), int(datos["nivel"]),
                                         datos["tipo_aula"], float(datos["horas_semanales"]))
                     elif nombre == "Profesores":
-                        nuevo = Profesor(int(datos["id_profesor"]), datos["cedula"], datos["nombre"], datos["apellido"])
+                        nuevo = Profesor(int(datos["id_profesor"]), datos["cedula"],
+                                         datos["nombre"], datos["apellido"], datos["especialidad"])
                     elif nombre == "Aulas":
                         nuevo = Aula(int(datos["id_aula"]), datos["codigo"], datos["nombre"], int(datos["capacidad"]), datos["tipo"])
                     else:
