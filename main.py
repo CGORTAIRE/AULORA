@@ -258,6 +258,7 @@ def main():
     materia_choque = Materia(
         5, "CHOQUE", "Materia con cruce", 2, 1, horas_semanales=1
     )
+    carrera.agregar_materia(materia_choque)
     materia_choque.asignar_profesor(docente_lab)
     horario_choque = fabrica.crear(20, "Lunes", "08:00", "09:00")
     choque_asignado = sistema.asignar_horario(
