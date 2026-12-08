@@ -1242,7 +1242,8 @@ class AuloraApp(tk.Tk):
             ]
             return next((area for palabras, area in reglas if any(p in nombre for p in palabras)), "Gestión TI")
 
-        for indice, materia in enumerate(self.materias):            area = especialidad_para(materia)
+        for indice, materia in enumerate(self.materias):
+            area = especialidad_para(materia)
             candidatos = [p for p in self.profesores if p.especialidad == area]
             materia.asignar_profesor(candidatos[indice % len(candidatos)])
 
@@ -1840,7 +1841,8 @@ class AuloraApp(tk.Tk):
         horarios = self.horarios
         grupo = next((g for g in self.grupos if estudiante in g.estudiantes), None)
         if grupo is not None:
-            materia = next((m for m in grupo.materias if m.codigo == materia.codigo), materia)            horarios = [h for h in grupo.horarios] + self._franjas_de_jornada(grupo.jornada)
+            materia = next((m for m in grupo.materias if m.codigo == materia.codigo), materia)
+            horarios = [h for h in grupo.horarios] + self._franjas_de_jornada(grupo.jornada)
         resultado = self.sistema.matricular(estudiante, materia, horarios, self.aulas)
         if resultado["pendientes"]:
             messagebox.showerror("Matrícula rechazada", resultado["pendientes"][0][1]); return
