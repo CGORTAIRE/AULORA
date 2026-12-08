@@ -40,6 +40,9 @@ class TestGeneracionParaleloConArrastres(unittest.TestCase):
         estudiante_libre = Estudiante(2, "200", "Alumno", "Dos", 2)
         for estudiante in (estudiante_con_arrastre, estudiante_libre):
             estudiante.asignar_carrera(carrera)
+        # El arrastre exige historial: las dos materias figuran como reprobadas.
+        estudiante_con_arrastre.registrar_resultado_academico(arrastre_lunes, "Reprobada", 5)
+        estudiante_con_arrastre.registrar_resultado_academico(arrastre_martes, "Reprobada", 5)
         estudiante_con_arrastre.asignar_materia_arrastre(arrastre_lunes)
         estudiante_con_arrastre.asignar_materia_arrastre(arrastre_martes)
 
