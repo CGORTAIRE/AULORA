@@ -728,9 +728,32 @@ class AuloraApp(tk.Tk):
             activeforeground="white", relief="flat", padx=14, pady=9,
             font=("Segoe UI", 9, "bold"), cursor="hand2"
         ).pack(anchor="w", pady=(3, 0))
+        historial = seccion(
+            preparar, "C. Historial académico",
+            "Registra el resultado de una materia de un semestre anterior. Solo una materia marcada como Reprobada podrá matricularse como arrastre."
+        )
+        self.cmb_estudiante_historial = self._combo(historial, "Estudiante")
+        self.cmb_estudiante_historial.bind("<<ComboboxSelected>>", self._actualizar_opciones_historial)
+        ttk.Label(historial, text="Materia cursada anteriormente:").pack(anchor="w", pady=(7, 3))
+        self.cmb_materia_historial = ttk.Combobox(historial, state="readonly", width=70)
+        self.cmb_materia_historial.pack(anchor="w", fill="x")
+        ttk.Label(historial, text="Resultado:").pack(anchor="w", pady=(7, 3))
+        self.cmb_resultado_historial = ttk.Combobox(
+            historial, state="readonly", values=("Aprobada", "Reprobada"), width=18
+        )
+        self.cmb_resultado_historial.set("Reprobada")
+        self.cmb_resultado_historial.pack(anchor="w")
+        ttk.Label(historial, text="Calificación (opcional, escala 0 a 10):").pack(anchor="w", pady=(7, 3))
+        self.ent_calificacion_historial = ttk.Entry(historial, width=12)
+        self.ent_calificacion_historial.pack(anchor="w")
+        ttk.Button(
+            historial, text="REGISTRAR RESULTADO ACADÉMICO",
+            command=self._registrar_resultado_academico
+        ).pack(anchor="w", pady=(7, 0))
+
         arrastre = seccion(
-            preparar, "C. Materias de arrastre",
-            "Inscribe individualmente una materia pendiente de un semestre anterior. Solo aparecen materias con horario generado, docente y cupo disponibles."
+            preparar, "D. Materias de arrastre",
+            "Solo aparecen materias de semestres anteriores registradas como Reprobadas y con horario generado, docente y cupo disponibles."
         )
         self.cmb_estudiante_arrastre = self._combo(arrastre, "Estudiante")
         self.cmb_estudiante_arrastre.bind("<<ComboboxSelected>>", self._actualizar_opciones_arrastre)
@@ -899,11 +922,14 @@ class AuloraApp(tk.Tk):
         opciones = {}
         if estudiante and estudiante.carrera:
             codigos_cursados = {m.codigo for m in estudiante.materias}
+            historial = estudiante.historial_academico
             for grupo in self.grupos:
                 if grupo.carrera is not estudiante.carrera or grupo.nivel >= estudiante.nivel:
                     continue
                 for materia in grupo.materias:
-                    if (materia.codigo in codigos_cursados or not materia.horarios
+                    registro = historial.get(materia.codigo)
+                    if (registro is None or registro["resultado"] != "Reprobada"
+                            or materia.codigo in codigos_cursados or not materia.horarios
                             or materia.profesor is None):
                         continue
                     etiqueta = (f"{materia.nivel}° · Paralelo {grupo.paralelo} · "
@@ -912,6 +938,55 @@ class AuloraApp(tk.Tk):
         self._mapa_materias_arrastre = opciones
         self.cmb_materia_arrastre["values"] = list(opciones)
         self.cmb_materia_arrastre.set("")
+
+    def _actualizar_opciones_historial(self, _evento=None):
+        estudiante = self._objeto_combo(
+            self.cmb_estudiante_historial, self.estudiantes,
+            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        )
+        opciones = {}
+        if estudiante and estudiante.carrera:
+            for grupo in self.grupos:
+                if grupo.carrera is not estudiante.carrera or grupo.nivel >= estudiante.nivel:
+                    continue
+                for materia in grupo.materias:
+                    etiqueta = (f"{materia.nivel}° · Paralelo {grupo.paralelo} · "
+                                f"{materia.codigo} - {materia.nombre}")
+                    opciones[etiqueta] = materia
+        self._mapa_materias_historial = opciones
+        self.cmb_materia_historial["values"] = list(opciones)
+        self.cmb_materia_historial.set("")
+
+    def _registrar_resultado_academico(self):
+        estudiante = self._objeto_combo(
+            self.cmb_estudiante_historial, self.estudiantes,
+            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        )
+        materia = getattr(self, "_mapa_materias_historial", {}).get(
+            self.cmb_materia_historial.get()
+        )
+        resultado = self.cmb_resultado_historial.get()
+        calificacion = self.ent_calificacion_historial.get().strip() or None
+        if estudiante is None or materia is None or not resultado:
+            messagebox.showwarning("Faltan datos", "Selecciona estudiante, materia y resultado.")
+            return
+        try:
+            estudiante.registrar_resultado_academico(materia, resultado, calificacion)
+        except ValueError as error:
+            messagebox.showwarning("No se pudo registrar", str(error))
+            return
+        self._registrar_cambio(
+            "Resultado académico", "Historial académico",
+            f"{estudiante.nombre} {estudiante.apellido} · {materia.codigo} · {resultado}",
+            Estudiante, "registrar_resultado_academico",
+            "Resultado anterior registrado y validado"
+        )
+        self._guardar()
+        self._actualizar_opciones_arrastre()
+        messagebox.showinfo(
+            "Historial actualizado",
+            f"{materia.nombre}: {resultado} para {estudiante.nombre} {estudiante.apellido}."
+        )
 
     def _matricular_arrastre(self):
         estudiante = self._objeto_combo(
@@ -1260,7 +1335,10 @@ class AuloraApp(tk.Tk):
         llenar("cmb_estudiante", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_estudiante_consulta", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_estudiante_arrastre", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
+        llenar("cmb_estudiante_historial", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_profesor_consulta", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
+        if hasattr(self, "cmb_materia_historial"):
+            self._actualizar_opciones_historial()
         if hasattr(self, "cmb_materia_arrastre"):
             self._actualizar_opciones_arrastre()
         llenar("cmb_estudiante_c", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
