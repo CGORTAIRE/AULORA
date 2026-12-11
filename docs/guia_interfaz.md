@@ -1,58 +1,40 @@
 # Guía de la interfaz gráfica de AULORA
 
-## Requisitos
-- Python 3.10 o superior.
-- Tkinter, que viene incluido en la mayoría de instalaciones oficiales de Python.
+## Requisitos y ejecución
 
-## Ejecución
-Desde la carpeta raíz del proyecto:
+Python 3.10 o superior y Tkinter. Desde la raíz del proyecto ejecuta `python interfaz.py`.
 
-```bash
-python interfaz.py
-```
+## 1. Inicio y registros
 
-La ventana permite registrar, editar y eliminar carreras, materias, profesores, aulas, estudiantes y horarios. En la pestaña **Relaciones** se pueden vincular materias con carreras, asignar docentes, asignar horarios y matricular estudiantes. La asignación de horarios pasa por `SistemaAulora` y sus reglas de validación, por lo que se rechazan conflictos de profesor o aula.
+El botón de entorno de demostración agrega los recursos de ejemplo y las personas ficticias sin asignar docentes, semestres ni horarios; conserva los registros existentes. Para probar desde cero usa una carpeta nueva sin copiar `data/`.
 
-## Validaciones
-- Las horas se escriben como `HH:MM` (por ejemplo `08:00`) y el inicio debe ser menor que el fin.
-- No se permiten identificadores repetidos. El código y la cédula no se editan.
-- **Liberar seleccionado** (pestaña Horarios) deshace una asignación.
-- No se puede eliminar un registro que esté en uso (materia, profesor, aula u horario asignado).
+En **Registros** puedes registrar, editar o eliminar carreras, materias, docentes, estudiantes, aulas y franjas base. Los estudiantes se crean con sus datos personales y sin semestre confirmado. Desde **Materias → Vincular a carrera** se relaciona el catálogo con la malla; se incorporan las copias faltantes de los paralelos de esa carrera y semestre sin duplicarlas ni alterar sus asignaciones. Si una versión anterior dejó alguna copia sin crear, al abrir los datos guardados se recupera en memoria y se conserva en el siguiente guardado. Las materias nuevas requieren asignar docente, reservar bloques y generar el horario; no se asignan clases automáticamente al vincularlas. No se pueden eliminar materias o carreras con dependencias activas.
 
-## Restricciones y consulta
-- Cada materia puede exigir un tipo de aula (`Teoría`, `Laboratorio` o `Cualquiera`).
-- No se asigna ni se matricula si se supera la capacidad del aula.
-- Un estudiante inscrito en una carrera solo se matricula en materias de esa carrera.
-- Un profesor con franjas de disponibilidad marcadas solo recibe clases dentro de ellas.
-- **Consultar horario del estudiante** muestra directamente en Tkinter una cuadrícula semanal con materia, profesor y aula en cada franja, además de una tabla detallada de asignaciones.
+## 2. Asignaciones → Preparar información
 
-## Asignación automática
-- **Matricular (asigna horario)** asigna franja y aula si la materia aún no tiene clase, y muestra el horario.
-- **Matricular todo el nivel automáticamente** hace lo mismo con todas las materias pendientes del nivel.
+- A. Carreras y materias: consulta informativa de la malla del semestre elegido.
+- B. Docentes: asigna un profesor a las materias de un semestre, para un paralelo o todos. La lista muestra los responsables existentes.
+- C. Disponibilidad y bloques de clase: elige paralelo y materia, ajusta las horas semanales si es necesario y reserva bloques libres. Cada materia comienza con cuatro horas; las clases siempre duran dos horas. No se muestran bloques que se cruzan con reservas, clases del grupo o agendas involucradas. Puedes quitar reservas.
+- D. Confirmar semestre del estudiante: registra la carrera, semestre y paralelo. Así se determinan las materias de tutoría y las clases que corresponden al estudiante. No puedes cambiar un contexto con matrículas o tutorías activas sin liberarlas primero.
 
-## Horas semanales y vista
-- Cada materia programa tantas horas por semana como sus créditos redondeados (3,33 son 3; 2,50 son 3).
-- El generador reparte las clases entre los días menos cargados.
-- El horario se muestra en cuadrícula semanal y en detalle.
+| Jornada | Clases | Tutorías |
+|---|---|---|
+| Matutina | 07:00–09:00 / 09:00–11:00 | 11:00–12:00 |
+| Vespertina | 13:00–15:00 / 15:00–17:00 | 17:00–18:00 |
+| Nocturna | 18:00–20:00 / 20:00–22:00 | 22:00–23:00 |
 
-## Guardado de información
-Los datos se guardan localmente en `data/aulora_v2.pkl`. La carpeta y el archivo se crean automáticamente al guardar el primer cambio. La información se conserva al cerrar y volver a abrir la aplicación en el mismo equipo.
+## 3. Generar horarios
 
-## Trazabilidad para la exposición
-La pestaña **Registro de cambios** muestra la acción, entidad afectada, archivo Python y rango de líneas del método responsable. Los rangos se obtienen en tiempo de ejecución con `inspect.getsourcelines()`, así que corresponden a la versión del código instalada al ejecutar el programa.
+Selecciona el paralelo, revisa las horas preparadas frente a las requeridas y genera. El sistema respeta las reservas y elige un aula compatible por tipo, capacidad y disponibilidad. Una materia incompleta queda pendiente sin inventar franjas. Si necesitas reprogramar una clase, selecciona su fila en **Horarios generados del paralelo**, usa **Borrar horario seleccionado**, reserva otro bloque y vuelve a generar.
 
-**Importante:** modificar un estudiante, aula, materia u horario desde la interfaz cambia los datos almacenados, no reescribe el archivo .py. La columna de líneas identifica el método que ejecutó el cambio; no representa líneas de código fuente editadas automáticamente. Para cambiar la lógica del programa se modifica el archivo Python correspondiente.
+En **Opciones manuales**, selecciona estudiante y materia del semestre confirmado. El docente responsable se obtiene automáticamente. Selecciona una hora de tutoría libre y un aula exclusiva disponible (TUT-01 a TUT-05 en la demostración). Si la disponibilidad del profesor aún no está declarada, el programa solicita confirmación. La tutoría solo se añade a las agendas del estudiante y del profesor, nunca al paralelo completo.
 
-## Archivos principales
-| Archivo | Responsabilidad |
-|---|---|
-| `interfaz.py` | Ventana gráfica, formularios, relaciones y registro de cambios |
-| `modelos/estudiante.py` | Datos y operaciones del estudiante |
-| `modelos/profesor.py` | Datos y disponibilidad del docente |
-| `modelos/materia.py` | Datos de la materia y relación con profesor/horarios |
-| `modelos/aula.py` | Capacidad y disponibilidad del aula |
-| `modelos/carrera.py` | Datos de carrera y materias asociadas |
-| `modelos/horario.py` | Franja horaria y asignación |
-| `servicios/fachada.py` | Entrada simplificada al servicio de asignación |
-| `servicios/asignacion_horarios.py` | Coordinación de las reglas de asignación |
-| `servicios/politicas.py` | Validación de conflictos mediante Strategy |
+## 4. Consultar horario
+
+Selecciona estudiante o docente. La vista previa y las ventanas semanales completas muestran el calendario de clases y tutorías; no modifican datos. El azul distingue las clases y el verde las tutorías. Las celdas vacías representan horas sin asignaciones en la cuadrícula mostrada.
+
+## 5. Historial y guardado
+
+**Historial** muestra las operaciones y permite seleccionar una para consultar su archivo, líneas y detalle. **Limpiar historial** borra únicamente el registro de operaciones tras confirmar. El historial no es un registro inmutable de auditoría ni modifica los archivos fuente: las líneas se obtienen con `inspect` en la versión instalada.
+
+Los datos se conservan localmente en `data/aulora_v2.pkl`, excluido de Git. El guardado escribe un archivo temporal y sustituye el archivo anterior al finalizar correctamente. Haz una copia de seguridad antes de actualizar y utiliza únicamente datos pickle confiables. Si hay clases o reservas antiguas fuera de las nuevas jornadas, deben liberarse y reprogramarse manualmente; no se migran silenciosamente.
