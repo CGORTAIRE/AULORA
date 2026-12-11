@@ -298,7 +298,7 @@ class AuloraApp(tk.Tk):
         pasos = [
             ("1. Registrar información", "Crea carreras, materias, docentes, aulas y estudiantes.", "Registros", None),
             ("2. Preparar asignaciones", "Relaciona materias, docentes y disponibilidad; inscribe estudiantes y registra materias de arrastre.", "Asignaciones", 0),
-            ("3. Generar o consultar horarios", "Genera por semestre y paralelo; consulta horarios de estudiantes y docentes.", "Asignaciones", 1),
+            ("3. Generar o consultar horarios", "Genera y consulta horarios por semestre y paralelo; revisa aparte los horarios de docentes.", "Asignaciones", 1),
         ]
         for titulo, descripcion, destino, pestaña in pasos:
             fila = tk.Frame(guia, bg="#f4f7fb", padx=12, pady=9)
@@ -863,9 +863,9 @@ class AuloraApp(tk.Tk):
         ).pack(anchor="w", pady=(2, 4))
         tk.Label(
             generar,
-            text=("Selecciona un estudiante para identificar su carrera y nivel. "
-                  "AULORA organiza un horario común para el grupo y asigna automáticamente "
-                  "las aulas disponibles que cumplan el tipo y la capacidad requeridos."),
+            text=("Selecciona el semestre y paralelo. AULORA organiza un horario común "
+                  "para todo el grupo y asigna automáticamente aulas compatibles "
+                  "según el tipo y la capacidad requeridos."),
             foreground="#667085", wraplength=800, justify="left"
         ).pack(anchor="w", pady=(0, 12))
 
@@ -922,14 +922,20 @@ class AuloraApp(tk.Tk):
         ).pack(anchor="w", pady=(4, 5))
         tk.Label(
             consultar,
-            text="Selecciona al estudiante cuyo horario deseas revisar. Aquí no se modifican las asignaciones.",
+            text=("La consulta principal se realiza por semestre y paralelo. "
+                  "El horario mostrado corresponde a todas las materias comunes del grupo. "
+                  "Las materias de arrastre se gestionan aparte para cada estudiante."),
             foreground="#667085", wraplength=780, justify="left"
         ).pack(anchor="w", pady=(0, 12))
-        consulta = seccion(consultar, "Estudiante", "AULORA mostrará sus clases distribuidas por día y hora.")
-        self.cmb_estudiante_consulta = self._combo(consulta, "Estudiante")
+        consulta = seccion(
+            consultar, "Semestre y paralelo",
+            "Selecciona el grupo académico para visualizar su horario semanal completo."
+        )
+        self.cmb_grupo_consulta = self._combo(consulta, "Grupo académico")
         ttk.Button(
-            consulta, text="CONSULTAR HORARIO",
-            command=self._ver_horario_desde_consulta        ).pack(anchor="w", pady=(7, 0))
+            consulta, text="CONSULTAR HORARIO DEL PARALELO",
+            command=self._ver_horario_desde_consulta
+        ).pack(anchor="w", pady=(7, 0))
         consulta_docente = seccion(
             consultar, "Docente",
             "Consulta todas las clases asignadas al profesor seleccionado."
@@ -1071,18 +1077,26 @@ class AuloraApp(tk.Tk):
         )
 
     def _ver_horario_desde_consulta(self):
-        """Sincroniza la selección de consulta con el método existente."""
-        estudiante = self._objeto_combo(
-            self.cmb_estudiante_consulta, self.estudiantes,
-            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        """Muestra el horario común del semestre y paralelo seleccionado."""
+        grupo = self._objeto_combo(
+            self.cmb_grupo_consulta, self.grupos, lambda o: o.nombre
         )
-        if estudiante is None:
-            messagebox.showwarning("Falta estudiante", "Selecciona al estudiante que deseas consultar.")
+        if grupo is None:
+            messagebox.showwarning(
+                "Falta grupo académico",
+                "Selecciona el semestre y paralelo que deseas consultar."
+            )
             return
-        self.cmb_estudiante.set(
-            f"{estudiante.cedula} - {estudiante.nombre} {estudiante.apellido}"
+        clases = [h for h in grupo.horarios if h.materia is not None]
+        clases.sort(key=lambda h: (DIAS.index(h.dia_semana), h.hora_inicio))
+        subtitulo = (
+            f"Semestre: {grupo.nivel}°   ·   Paralelo: {grupo.paralelo}   ·   "
+            f"Jornada: {grupo.jornada}   ·   Estudiantes: {len(grupo.estudiantes)}"
         )
-        self._ver_horario()
+        self._mostrar_horario_semanal(
+            f"Horario de {grupo.nombre}",
+            "HORARIO ACADÉMICO DEL PARALELO", subtitulo, clases
+        )
 
     def _cargar_datos_demo(self):
         """Carga datos ficticios basados en los ocho niveles de la malla TI 2024."""
@@ -1377,7 +1391,7 @@ class AuloraApp(tk.Tk):
         llenar("cmb_profesor_h", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
         llenar("cmb_aula_h", self.aulas, lambda o: f"{o.codigo} - {o.nombre}")
         llenar("cmb_estudiante", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
-        llenar("cmb_estudiante_consulta", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
+        llenar("cmb_grupo_consulta", self.grupos, lambda o: o.nombre)
         llenar("cmb_estudiante_arrastre", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_estudiante_historial", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_profesor_consulta", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
@@ -1582,7 +1596,7 @@ class AuloraApp(tk.Tk):
         )
 
     def _ver_horario(self):
-        """Abre la vista semanal moderna del estudiante seleccionado."""
+        """Abre la vista semanal individual cuando se requiere revisar arrastres."""
         estudiante = self._objeto_combo(
             self.cmb_estudiante, self.estudiantes,
             lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
