@@ -158,7 +158,7 @@ class Estudiante(Persona):
         if nivel is not None:
             self.nivel = nivel
 
-    def motivo_rechazo(self, materia):
+    def motivo_rechazo(self, materia, *, validar_cupo=True):
         """Explica por qué no puede matricularse; None si sí puede.
 
         Los prerrequisitos se toman de la malla TI-ULEAM 2024. Un curso
@@ -193,7 +193,7 @@ class Estudiante(Persona):
             for original in self.__carrera.consultar_materias()
         ):
             return "La materia no pertenece a su carrera"
-        if not materia.tiene_cupo():
+        if validar_cupo and not materia.tiene_cupo():
             return "El aula no tiene capacidad para más estudiantes"
         for h_nuevo in materia.horarios:
             for h_otro in self.consultar_horario():
@@ -201,9 +201,9 @@ class Estudiante(Persona):
                     return "Se cruza con el horario del estudiante"
         return None
 
-    def asignar_materia(self, materia):
-        """Matricula al estudiante si cumple todas las restricciones."""
-        if self.motivo_rechazo(materia):
+    def asignar_materia(self, materia, *, validar_cupo=True):
+        """Matricula si cumple reglas; el generador grupal puede reutilizar su validación de capacidad."""
+        if self.motivo_rechazo(materia, validar_cupo=validar_cupo):
             return False
         self.__materias.append(materia)
         materia.inscribir(self)
