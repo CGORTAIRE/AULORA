@@ -1,5 +1,6 @@
 """Genera horarios para un estudiante usando las reglas de AULORA."""
 from modelos.horario import DIAS
+from .reglas_jornada import franja_valida
 
 
 class ServicioGeneracionHorarios:
@@ -14,6 +15,9 @@ class ServicioGeneracionHorarios:
 
         for materia in materias:
             motivo = estudiante.motivo_rechazo(materia)
+            if motivo is None and (materia.nivel != estudiante.nivel or any(
+                    not franja_valida(h, estudiante.jornada) for h in materia.horarios)):
+                motivo = "La materia o sus clases no corresponden al semestre y jornada del estudiante"
             if motivo is None:
                 motivo = self.__completar_horas(
                     estudiante, materia, horarios, aulas, capacidad_requerida
@@ -59,6 +63,10 @@ class ServicioGeneracionHorarios:
                 pendientes.append((materia, "No se han configurado las horas semanales de esta materia"))
                 continue
 
+            if materia.horas_semanales % 2 or materia.horas_programadas > materia.horas_semanales:
+                pendientes.append((materia, "Revisa las horas semanales de la materia"))
+                continue
+
             # El aula debe admitir el paralelo completo, no solo al primer alumno.
             cantidad_grupo = len(materia.estudiantes) + len(faltantes)
             if materia.horarios and any(
@@ -72,6 +80,8 @@ class ServicioGeneracionHorarios:
             compatibles = []
             for estudiante in faltantes:
                 motivo = estudiante.motivo_rechazo(materia)
+                if motivo is None and any(not franja_valida(h, estudiante.jornada) for h in materia.horarios):
+                    motivo = "Las clases existentes no corresponden a su jornada"
                 if motivo:
                     pendientes.append((
                         materia,
@@ -109,7 +119,7 @@ class ServicioGeneracionHorarios:
                 if estudiante is not primer_matriculado
             ]
             for estudiante in por_matricular:
-                if not estudiante.asignar_materia(materia):
+                if any(not franja_valida(h, estudiante.jornada) for h in materia.horarios) or not estudiante.asignar_materia(materia):
                     pendientes.append((
                         materia,
                         f"{estudiante.nombre} {estudiante.apellido}: no se pudo completar la matrícula"
@@ -139,6 +149,8 @@ class ServicioGeneracionHorarios:
         """Programa las horas semanales configuradas y revierte intentos incompletos."""
         if materia.horas_semanales is None:
             return "No se han configurado las horas semanales de esta materia"
+        if materia.horas_semanales % 2 or materia.horas_programadas > materia.horas_semanales:
+            return "Las horas regulares deben ser pares y no superar las horas semanales"
         nuevos = []
         while materia.horas_programadas < materia.horas_semanales:
             if materia.profesor is None:
@@ -166,7 +178,7 @@ class ServicioGeneracionHorarios:
             )
 
         for horario in sorted(horarios, key=prioridad):
-            if horario.estado != "Libre":
+            if horario.estado != "Libre" or not franja_valida(horario, estudiante.jornada):
                 continue
             # Evita cruces con las materias que ya cursa el estudiante.
             agenda_actual = estudiante.consultar_horario() + list(materia.horarios)
@@ -178,7 +190,7 @@ class ServicioGeneracionHorarios:
             aulas_compatibles = sorted(
                 (
                     aula for aula in aulas
-                    if aula.tiene_capacidad_para(cantidad)
+                    if aula.tipo != "Tutoría" and aula.tiene_capacidad_para(cantidad)
                     and (not materia.tipo_aula or
                          materia.tipo_aula.lower() == aula.tipo.lower())
                     and aula.esta_disponible(horario)
