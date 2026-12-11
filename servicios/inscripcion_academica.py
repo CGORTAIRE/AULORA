@@ -52,9 +52,10 @@ class ServicioInscripcionAcademica:
         estudiante.nivel = nivel
         estudiante.paralelo = paralelo
         destino.agregar_estudiante(estudiante)
-        for m in destino.materias:
-            if m.horarios:
-                estudiante.asignar_materia(m)
+        # La confirmación del semestre NO matricula automáticamente las
+        # materias regulares: primero se registran los arrastres individuales.
+        # La generación del horario del paralelo realiza después la matrícula
+        # regular y omite únicamente las materias que choquen para ese alumno.
         if destino not in grupos:
             grupos.append(destino)
         return destino
