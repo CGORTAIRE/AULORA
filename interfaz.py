@@ -107,6 +107,14 @@ class AuloraApp(tk.Tk):
                                "estudiantes", "horarios", "historial", "grupos"):
                     setattr(self, nombre, datos.get(nombre, []))
                 self._sincronizar_horarios()
+                # Migración compatible: si solo hay una carrera registrada,
+                # las materias globales existentes pertenecen inequívocamente
+                # a su malla. También actualiza los paralelos ya guardados.
+                if len(self.carreras) == 1:
+                    carrera_unica = self.carreras[0]
+                    for materia in self.materias:
+                        carrera_unica.agregar_materia(materia)
+                        self._sincronizar_materia_en_grupos(materia)
             except Exception:
                 messagebox.showwarning("Datos", "No se pudieron cargar los datos guardados. Se iniciará vacío.")
 
