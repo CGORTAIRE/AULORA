@@ -1021,27 +1021,21 @@ class AuloraApp(tk.Tk):
         if profesor is None:
             messagebox.showwarning("Falta docente", "Selecciona un profesor.")
             return
-        ventana = tk.Toplevel(self)
-        ventana.title(f"Horario de {profesor.nombre} {profesor.apellido}")
-        ventana.geometry("1000x620")
-        ventana.minsize(760, 450)
-        ttk.Label(ventana, text="HORARIO SEMANAL DEL DOCENTE",
-                  font=("Segoe UI", 16, "bold")).pack(anchor="w", padx=14, pady=(14, 4))
-        ttk.Label(ventana, text=f"Docente: {profesor.nombre} {profesor.apellido} · Especialidad: {profesor.especialidad}").pack(anchor="w", padx=14, pady=(0, 10))
-        tabla = self._tabla(ventana,
-            ("Día", "Hora", "Materia", "Semestre / paralelo", "Aula"),
-            (100, 110, 280, 180, 150), 12)
-        clases = sorted(profesor.horarios_asignados,
-            key=lambda h: (DIAS.index(h.dia_semana), h.hora_inicio))
+        clases = sorted(
+            profesor.horarios_asignados,
+            key=lambda h: (DIAS.index(h.dia_semana), h.hora_inicio)
+        )
+        subtitulo = f"Docente: {profesor.nombre} {profesor.apellido}   ·   Especialidad: {profesor.especialidad}"
+        grupos = {}
         for h in clases:
             grupo = next((g for g in self.grupos if h.materia in g.materias), None)
-            grupo_txt = f"{grupo.nivel}° · {grupo.paralelo}" if grupo else f"{h.materia.nivel}°"
-            tabla.insert("", "end", values=(
-                h.dia_semana, f"{h.hora_inicio}-{h.hora_fin}",
-                f"{h.materia.codigo} - {h.materia.nombre}", grupo_txt, h.aula.codigo))
-        if not clases:
-            ttk.Label(ventana, text="Este docente todavía no tiene clases asignadas.",
-                      foreground="#667085").pack(anchor="w", padx=14, pady=12)
+            grupos[id(h)] = f"{grupo.nivel}° · Paralelo {grupo.paralelo}" if grupo else f"{h.materia.nivel}°"
+        self._mostrar_horario_semanal(
+            f"Horario de {profesor.nombre} {profesor.apellido}",
+            "HORARIO SEMANAL DEL DOCENTE", subtitulo, clases,
+            grupo_por_horario=grupos
+        )
+
     def _ver_horario_desde_consulta(self):
         """Sincroniza la selección de consulta con el método existente."""
         estudiante = self._objeto_combo(
@@ -1554,7 +1548,7 @@ class AuloraApp(tk.Tk):
         )
 
     def _ver_horario(self):
-        """Muestra el horario semanal del estudiante directamente en Tkinter."""
+        """Abre la vista semanal moderna del estudiante seleccionado."""
         estudiante = self._objeto_combo(
             self.cmb_estudiante, self.estudiantes,
             lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
@@ -1562,115 +1556,210 @@ class AuloraApp(tk.Tk):
         if estudiante is None:
             messagebox.showwarning("Falta estudiante", "Selecciona un estudiante.")
             return
+        clases = estudiante.consultar_horario()
+        subtitulo = (
+            f"Estudiante: {estudiante.nombre} {estudiante.apellido}   ·   "
+            f"Nivel: {estudiante.nivel}   ·   Paralelo: {estudiante.paralelo}   ·   "
+            f"Jornada: {estudiante.jornada}"
+        )
+        self._mostrar_horario_semanal(
+            f"Horario de {estudiante.nombre} {estudiante.apellido}",
+            "HORARIO ACADÉMICO SEMANAL", subtitulo, clases,
+            materias_arrastre=estudiante.materias_arrastre
+        )
 
-        ventana = tk.Toplevel(self)
-        ventana.title(f"Horario de {estudiante.nombre} {estudiante.apellido}")
-        ventana.geometry("1120x680")
-        ventana.minsize(850, 520)
-
-        cabecera = ttk.Frame(ventana, padding=(14, 12))
-        cabecera.pack(fill="x")
-        ttk.Label(
-            cabecera, text="HORARIO ACADÉMICO SEMANAL",
-            font=("Segoe UI", 16, "bold")
-        ).pack(anchor="w")
-        ttk.Label(
-            cabecera,
-            text=(f"Estudiante: {estudiante.nombre} {estudiante.apellido}   ·   "
-                  f"Nivel: {estudiante.nivel}   ·   Paralelo: {estudiante.paralelo}   ·   "
-                  f"Jornada: {estudiante.jornada}   ·   Arrastres: {len(estudiante.materias_arrastre)}"),
-            font=("Segoe UI", 10)
-        ).pack(anchor="w", pady=(4, 0))
-
+    def _mostrar_horario_semanal(
+        self, titulo_ventana, titulo, subtitulo, clases, materias_arrastre=None,
+        grupo_por_horario=None
+    ):
+        """Renderiza una cuadrícula semanal legible y una versión imprimible."""
+        materias_arrastre = materias_arrastre or []
         clases = sorted(
-            estudiante.consultar_horario(),
+            [h for h in clases if h.materia is not None],
             key=lambda h: (DIAS.index(h.dia_semana), h.hora_inicio)
         )
-        dias = list(DIAS[:5])
-        if any(h.dia_semana == DIAS[5] for h in clases):
-            dias.append(DIAS[5])
-
-        ttk.Label(
-            ventana, text="Distribución de clases por día y franja",
-            font=("Segoe UI", 11, "bold")
-        ).pack(anchor="w", padx=14, pady=(4, 6))
-
-        contenedor = ttk.Frame(ventana, padding=(14, 0))
-        contenedor.pack(fill="both", expand=True)
-        estilo = ttk.Style(ventana)
-        estilo.configure("Horario.Treeview", rowheight=76, font=("Segoe UI", 9))
-        estilo.configure("Horario.Treeview.Heading", font=("Segoe UI", 9, "bold"))
-        columnas = ("Hora", *dias)
-        cuadricula = ttk.Treeview(
-            contenedor, columns=columnas, show="headings",
-            height=5, style="Horario.Treeview"
-        )
-        cuadricula.heading("Hora", text="HORA")
-        cuadricula.column("Hora", width=105, minwidth=90, anchor="center")
-        for dia in dias:
-            cuadricula.heading(dia, text=dia.upper())
-            cuadricula.column(dia, width=175, minwidth=130, anchor="center")
-        barra_y = ttk.Scrollbar(contenedor, orient="vertical", command=cuadricula.yview)
-        barra_x = ttk.Scrollbar(contenedor, orient="horizontal", command=cuadricula.xview)
-        cuadricula.configure(yscrollcommand=barra_y.set, xscrollcommand=barra_x.set)
-        cuadricula.grid(row=0, column=0, sticky="nsew")
-        barra_y.grid(row=0, column=1, sticky="ns")
-        barra_x.grid(row=1, column=0, sticky="ew")
-        contenedor.rowconfigure(0, weight=1)
-        contenedor.columnconfigure(0, weight=1)
-
+        dias = list(DIAS[:6])
+        if any(h.dia_semana == DIAS[6] for h in clases):
+            dias.append(DIAS[6])
         franjas = sorted({(h.hora_inicio, h.hora_fin) for h in clases})
-        for inicio, fin in franjas:
-            fila = [f"{inicio} - {fin}"]
-            for dia in dias:
-                clase = next(
-                    (h for h in clases if
-                     (h.dia_semana, h.hora_inicio, h.hora_fin) == (dia, inicio, fin)),
-                    None
-                )
-                if clase:
-                    nombre_profesor = f"{clase.profesor.nombre} {clase.profesor.apellido}"
-                    inicial_apellido = nombre_profesor.split()[-1][0] + "." if nombre_profesor.split() else ""
-                    marca_arrastre = " [ARRASTRE]" if clase.materia in estudiante.materias_arrastre else ""
-                    contenido = (
-                        f"{clase.materia.codigo} · {clase.materia.nombre}{marca_arrastre} · "
-                        f"{clase.profesor.nombre} {inicial_apellido} · {clase.aula.codigo}"
-                    )
-                else:
-                    contenido = "—"
-                fila.append(contenido)
-            cuadricula.insert("", "end", values=fila)
+        ventana = tk.Toplevel(self)
+        ventana.title(titulo_ventana)
+        ventana.geometry("1240x780")
+        ventana.minsize(900, 600)
+        ventana.configure(bg="#f3f6fb")
 
-        if not clases:
-            ttk.Label(
-                ventana, text="Este estudiante todavía no tiene clases asignadas.",
-                foreground="#667085"
-            ).pack(anchor="w", padx=14, pady=10)
+        cabecera = tk.Frame(ventana, bg="#142b4a", padx=24, pady=18)
+        cabecera.pack(fill="x")
+        tk.Label(cabecera, text=titulo, bg="#142b4a", fg="white",
+                 font=("Segoe UI", 18, "bold")).pack(anchor="w")
+        tk.Label(cabecera, text=subtitulo, bg="#142b4a", fg="#d5e2f0",
+                 font=("Segoe UI", 9)).pack(anchor="w", pady=(5, 0))
 
-        ttk.Label(
-            ventana, text="Detalle de asignaciones",
-            font=("Segoe UI", 11, "bold")
-        ).pack(anchor="w", padx=14, pady=(12, 4))
-        detalle_frame = ttk.Frame(ventana, padding=(14, 0, 14, 12))
-        detalle_frame.pack(fill="both", expand=True)
-        detalle = self._tabla(
-            detalle_frame, ("Día", "Hora", "Materia", "Tipo", "Profesor", "Aula"),
-            (90, 100, 230, 90, 190, 130), 5
+        resumen = tk.Frame(ventana, bg="#f3f6fb", padx=18, pady=12)
+        resumen.pack(fill="x")
+        tarjetas = (
+            ("CLASES ASIGNADAS", str(len(clases))),
+            ("DÍAS CON CLASES", str(len({h.dia_semana for h in clases}))),
+            ("MATERIAS", str(len({h.materia.codigo for h in clases}))),
         )
+        for i, (etiqueta, valor) in enumerate(tarjetas):
+            tarjeta = tk.Frame(resumen, bg="white", padx=16, pady=9,
+                               highlightbackground="#dce4ee", highlightthickness=1)
+            tarjeta.pack(side="left", padx=(0, 9), fill="x", expand=True)
+            tk.Label(tarjeta, text=etiqueta, bg="white", fg="#667085",
+                     font=("Segoe UI", 8, "bold")).pack(anchor="w")
+            tk.Label(tarjeta, text=valor, bg="white", fg="#15345b",
+                     font=("Segoe UI", 17, "bold")).pack(anchor="w")
+
+        barra_acciones = tk.Frame(ventana, bg="#f3f6fb")
+        barra_acciones.pack(fill="x", padx=20, pady=(0, 10))
+        tk.Label(barra_acciones, text="Vista semanal · Lunes a sábado",
+                 bg="#f3f6fb", fg="#15345b",
+                 font=("Segoe UI", 11, "bold")).pack(side="left")
+        tk.Button(
+            barra_acciones, text="IMPRIMIR / GUARDAR COMO PDF",
+            command=lambda: self._exportar_horario_html(
+                titulo, subtitulo, clases, dias, franjas, materias_arrastre,
+                grupo_por_horario
+            ),
+            bg="#1f5b91", fg="white", activebackground="#17466f",
+            activeforeground="white", relief="flat", padx=13, pady=8,
+            font=("Segoe UI", 9, "bold"), cursor="hand2"
+        ).pack(side="right")
+
+        exterior = tk.Frame(ventana, bg="#f3f6fb")
+        exterior.pack(fill="both", expand=True, padx=18, pady=(0, 18))
+        canvas = tk.Canvas(exterior, bg="#f3f6fb", highlightthickness=0)
+        scroll_y = ttk.Scrollbar(exterior, orient="vertical", command=canvas.yview)
+        scroll_x = ttk.Scrollbar(exterior, orient="horizontal", command=canvas.xview)
+        canvas.configure(yscrollcommand=scroll_y.set, xscrollcommand=scroll_x.set)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        scroll_y.grid(row=0, column=1, sticky="ns")
+        scroll_x.grid(row=1, column=0, sticky="ew")
+        exterior.rowconfigure(0, weight=1)
+        exterior.columnconfigure(0, weight=1)
+        malla = tk.Frame(canvas, bg="#f3f6fb")
+        ventana_malla = canvas.create_window((0, 0), window=malla, anchor="nw")
+        malla.bind("<Configure>", lambda _e: canvas.configure(
+            scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(
+            ventana_malla, width=max(e.width, 1080)))
+
+        ancho_hora = 112
+        tk.Label(malla, text="HORA", bg="#142b4a", fg="white",
+                 font=("Segoe UI", 9, "bold"), width=15, height=2
+                 ).grid(row=0, column=0, sticky="nsew", padx=2, pady=2)
+        for col, dia in enumerate(dias, start=1):
+            tk.Label(malla, text=dia.upper(), bg="#142b4a", fg="white",
+                     font=("Segoe UI", 9, "bold"), height=2, width=23
+                     ).grid(row=0, column=col, sticky="nsew", padx=2, pady=2)
+
+        paleta = ("#e8f1fb", "#eaf5ef", "#f3edfb", "#fff3e5", "#e7f5f5", "#fcecf0")
+        colores_texto = ("#17466f", "#21633e", "#603c89", "#8a4b12", "#17646a", "#8d3650")
+        mapa_colores = {}
         for h in clases:
-            tipo = "Arrastre" if h.materia in estudiante.materias_arrastre else "Regular"
-            detalle.insert("", "end", values=(
-                h.dia_semana, f"{h.hora_inicio}-{h.hora_fin}",
-                h.materia.nombre, tipo,
-                f"{h.profesor.nombre} {h.profesor.apellido}",
-                h.aula.nombre
-            ))
-        for materia in estudiante.materias:
-            if not materia.horarios:
-                detalle.insert(
-                    "", "end",
-                    values=("Pendiente", "-", materia.nombre, "-", "-")
-                )
+            mapa_colores.setdefault(h.materia.codigo, len(mapa_colores) % len(paleta))
+
+        if not franjas:
+            tk.Label(malla, text="Todavía no hay clases asignadas.",
+                     bg="white", fg="#667085", font=("Segoe UI", 11),
+                     padx=30, pady=30).grid(row=1, column=0, columnspan=len(dias)+1,
+                                            sticky="nsew", padx=2, pady=2)
+        for fila, (inicio, fin) in enumerate(franjas, start=1):
+            tk.Label(malla, text=f"{inicio}\n—\n{fin}", bg="white",
+                     fg="#344054", font=("Segoe UI", 9, "bold"),
+                     width=15, height=7, justify="center"
+                     ).grid(row=fila, column=0, sticky="nsew", padx=2, pady=2)
+            for col, dia in enumerate(dias, start=1):
+                celda = tk.Frame(malla, bg="white", padx=5, pady=5,
+                                 highlightbackground="#dce4ee", highlightthickness=1,
+                                 width=185, height=112)
+                celda.grid(row=fila, column=col, sticky="nsew", padx=2, pady=2)
+                celda.grid_propagate(False)
+                coincidencias = [h for h in clases if
+                    (h.dia_semana, h.hora_inicio, h.hora_fin) == (dia, inicio, fin)]
+                if not coincidencias:
+                    tk.Label(celda, text="LIBRE", bg="white", fg="#98a2b3",
+                             font=("Segoe UI", 9)).pack(expand=True)
+                for h in coincidencias:
+                    indice = mapa_colores[h.materia.codigo]
+                    tarjeta = tk.Frame(celda, bg=paleta[indice], padx=7, pady=6)
+                    tarjeta.pack(fill="both", expand=True, pady=1)
+                    tk.Label(tarjeta, text=h.materia.nombre, bg=paleta[indice],
+                             fg=colores_texto[indice], font=("Segoe UI", 9, "bold"),
+                             wraplength=160, justify="left").pack(anchor="w")
+                    profesor = (f"{h.profesor.nombre} {h.profesor.apellido}"
+                                if h.profesor else "Docente pendiente")
+                    aula = (h.aula.codigo if h.aula else "Aula pendiente")
+                    tk.Label(tarjeta, text=f"{profesor}\nAula: {aula}",
+                             bg=paleta[indice], fg=colores_texto[indice],
+                             font=("Segoe UI", 8), justify="left",
+                             wraplength=160).pack(anchor="w", pady=(4, 0))
+                    if h.materia in materias_arrastre:
+                        tk.Label(tarjeta, text="MATERIA DE ARRASTRE",
+                                 bg=paleta[indice], fg=colores_texto[indice],
+                                 font=("Segoe UI", 7, "bold")).pack(anchor="w")
+        for col in range(len(dias) + 1):
+            malla.grid_columnconfigure(col, weight=1, minsize=ancho_hora if col == 0 else 185)
+
+    def _exportar_horario_html(
+        self, titulo, subtitulo, clases, dias, franjas, materias_arrastre=None,
+        grupo_por_horario=None
+    ):
+        """Abre una versión imprimible; el navegador permite guardarla como PDF."""
+        import html
+        import webbrowser
+
+        materias_arrastre = materias_arrastre or []
+        filas = []
+        for inicio, fin in franjas:
+            celdas = [f"<td class='hora'>{html.escape(inicio)}–{html.escape(fin)}</td>"]
+            for dia in dias:
+                coincidencias = [h for h in clases if
+                    (h.dia_semana, h.hora_inicio, h.hora_fin) == (dia, inicio, fin)]
+                if not coincidencias:
+                    celdas.append("<td class='libre'>Libre</td>")
+                    continue
+                tarjetas = []
+                for h in coincidencias:
+                    materia = html.escape(h.materia.nombre)
+                    profesor = html.escape(
+                        f"{h.profesor.nombre} {h.profesor.apellido}" if h.profesor else "Docente pendiente"
+                    )
+                    aula = html.escape(h.aula.codigo if h.aula else "Aula pendiente")
+                    extra = ""
+                    if grupo_por_horario:
+                        extra = html.escape(grupo_por_horario.get(id(h), ""))
+                    arrastre = "<small>Materia de arrastre</small>" if h.materia in materias_arrastre else ""
+                    tarjetas.append(
+                        f"<div class='clase'><b>{materia}</b><span>{profesor}</span>"
+                        f"<span>Aula: {aula}</span>{('<span>'+extra+'</span>') if extra else ''}{arrastre}</div>"
+                    )
+                celdas.append("<td>" + "".join(tarjetas) + "</td>")
+            filas.append("<tr>" + "".join(celdas) + "</tr>")
+        encabezados = "".join(f"<th>{html.escape(d.upper())}</th>" for d in dias)
+        documento = f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
+<title>{html.escape(titulo)}</title><style>
+body{{font-family:Arial,sans-serif;color:#1d2939;margin:28px;background:#f5f7fa}}
+h1{{color:#15345b;margin-bottom:6px}}.sub{{color:#667085;margin-bottom:22px}}
+button{{background:#1f5b91;color:white;border:0;padding:11px 18px;border-radius:6px;cursor:pointer;margin-bottom:18px}}
+table{{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}}
+th{{background:#142b4a;color:white;padding:12px 5px;font-size:12px}}
+td{{background:white;vertical-align:top;padding:7px;height:92px;font-size:11px;overflow-wrap:anywhere}}
+td.hora{{width:85px;text-align:center;font-weight:bold;color:#344054;vertical-align:middle}}
+td.libre{{color:#98a2b3;text-align:center;vertical-align:middle}}
+.clase{{background:#e8f1fb;border-left:4px solid #1f5b91;border-radius:5px;padding:8px;margin-bottom:5px}}
+.clase b,.clase span,.clase small{{display:block;margin-bottom:4px}}.clase small{{font-weight:bold;color:#8a4b12}}
+@media print{{body{{background:white;margin:8mm}}button{{display:none}}table{{page-break-inside:avoid}}}}
+</style></head><body><button onclick="window.print()">Imprimir o guardar como PDF</button>
+<h1>{html.escape(titulo)}</h1><div class="sub">{html.escape(subtitulo)}</div>
+<table><thead><tr><th>HORA</th>{encabezados}</tr></thead><tbody>{''.join(filas)}</tbody></table>
+</body></html>"""
+        carpeta = DATA.parent / "horarios_exportados"
+        carpeta.mkdir(parents=True, exist_ok=True)
+        destino = carpeta / "horario_semanal.html"
+        destino.write_text(documento, encoding="utf-8")
+        webbrowser.open(destino.resolve().as_uri())
 
     @staticmethod
     def _tabla(parent, columnas, anchos, filas):
