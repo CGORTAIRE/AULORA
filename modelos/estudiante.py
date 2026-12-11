@@ -159,11 +159,35 @@ class Estudiante(Persona):
             self.nivel = nivel
 
     def motivo_rechazo(self, materia):
-        """Explica por qué no puede matricularse; None si sí puede."""
+        """Explica por qué no puede matricularse; None si sí puede.
+
+        Los prerrequisitos se toman de la malla TI-ULEAM 2024. Un curso
+        encadenado solo se habilita cuando el historial registra aprobado
+        su prerrequisito inmediato.
+        """
         if self.nivel is None:
             return "Confirma primero el semestre del estudiante"
         if materia in self.__materias:
             return "Ya está matriculado en la materia"
+
+        prerrequisitos_ti = {
+            "TDI-203": ("TDI-104-R", "Algoritmos y Programación"),
+            "TDI-406": ("TDI-203", "Estructura de Datos"),
+        }
+        requisito = prerrequisitos_ti.get(materia.codigo)
+        if requisito:
+            codigo_requisito, nombre_requisito = requisito
+            resultado = getattr(self, "_Estudiante__historial_academico", {}).get(codigo_requisito)
+            if resultado is None or resultado.get("resultado") != "Aprobada":
+                estado = (
+                    "reprobada"
+                    if resultado and resultado.get("resultado") == "Reprobada"
+                    else "sin aprobar en el historial"
+                )
+                return (
+                    f"No puede matricular {materia.nombre}: primero debe aprobar "
+                    f"{nombre_requisito} ({codigo_requisito}). La materia requisito está {estado}."
+                )
         if self.__carrera and not any(
             original.codigo == materia.codigo
             for original in self.__carrera.consultar_materias()
