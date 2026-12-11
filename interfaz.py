@@ -1078,7 +1078,7 @@ class AuloraApp(tk.Tk):
     @staticmethod
     def _resumen_arrastres(e):
         niveles = sorted({m.nivel for m in e.materias_arrastre})
-        return " · Arrastre: " + ", ".join(f"{n}°" for n in niveles) if niveles else ""
+        return " · Arrastra: " + ", ".join(f"{n}° semestre" for n in niveles) if niveles else ""
 
     @classmethod
     def _etiqueta_estudiante_consulta(cls, e):
@@ -1346,7 +1346,8 @@ class AuloraApp(tk.Tk):
             descripcion=(
                 f"Estudiante: {estudiante.nombre} {estudiante.apellido} · "
                 f"Semestre: {estudiante.nivel}° · Paralelo: {estudiante.paralelo} · "
-                f"Materias repetidas: {len(estudiante.materias_arrastre)}"
+                f"Materias repetidas: {len(estudiante.materias_arrastre)} · "
+                f"Semestres de arrastre: {', '.join(str(n) + '°' for n in sorted({m.nivel for m in estudiante.materias_arrastre})) or 'Ninguno'}"
             ),
             titulo="HORARIO INDIVIDUAL DEL ESTUDIANTE",
             detalle_clase=lambda h: (
