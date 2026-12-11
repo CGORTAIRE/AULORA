@@ -1345,55 +1345,85 @@ class AuloraApp(tk.Tk):
         )
 
     def _preparar_demo_repetidores(self, estudiantes_nuevos):
-        """Prepara dos casos demostrativos: alumno regular y alumno con arrastre.
+        """Crea un caso regular y otro con una materia reprobada de arrastre."""
+        carrera = next((c for c in self.carreras if c.codigo == "TI-ULEAM"), None)
+        if carrera is None:
+            return "No se encontró la carrera de demostración TI-ULEAM."
 
-        Se limita a estudiantes recién creados por el cargador demo y evita
-        tocar matrículas o grupos reales ya existentes.
-        """
-        if len(estudiantes_nuevos) < 2 or not self.carreras:
-            return "No hay estudiantes demo suficientes para crear los casos."
-        carrera = next((c for c in self.carreras if c.codigo == "TI-ULEAM"), self.carreras[0])
-        primero = next((g for g in self.grupos if g.carrera is carrera and g.nivel == 1 and g.paralelo == "A"), None)
-        segundo = next((g for g in self.grupos if g.carrera is carrera and g.nivel == 2 and g.paralelo == "A"), None)
+        primero = next((g for g in self.grupos
+                        if g.carrera is carrera and g.nivel == 1 and g.paralelo == "A"), None)
+        segundo = next((g for g in self.grupos
+                        if g.carrera is carrera and g.nivel == 2 and g.paralelo == "A"), None)
         if primero is None or segundo is None:
-            return "No existen los paralelos 1° A y 2° A para la demostración."
-        regular, repetidor = estudiantes_nuevos[:2]
-        try:
-            # El caso regular pertenece a primero A.
-            self.sistema.confirmar_semestre(regular, carrera, 1, "A", self.grupos, self.reservas)
-            # Selecciona una materia de primero con docente y crea una clase real.
-            materia_regular = next((m for m in primero.materias if m.profesor and m.horas_semanales), None)
-            if materia_regular is None:
-                materia_regular = next((m for m in primero.materias if m.horas_semanales), None)
-                docente = next((p for p in self.profesores if p.especialidad), None)
-                if materia_regular is None or docente is None:
-                    return "Falta una materia con horas o un docente para el caso de repetición."
-                materia_regular.asignar_profesor(docente)
-            if not materia_regular.profesor.disponibilidad:
-                for dia in ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes"):
-                    materia_regular.profesor.agregar_disponibilidad(dia, "07:00", "12:00")
-            resultado = self.sistema.generar_horario_estudiante(
-                regular, [materia_regular], self._franjas_de_jornada("Matutina"), self.aulas
-            )
-            if resultado["pendientes"]:
-                return "No se pudo preparar la clase base: " + resultado["pendientes"][0][1]
-            for _, horario, _ in resultado["asignados"]:
-                if horario not in primero.horarios:
-                    primero.horarios.append(horario)
-                if horario not in self.horarios:
-                    self.horarios.append(horario)
+            return "Faltan los paralelos demo 1° A o 2° A."
 
-            # El segundo alumno cursa segundo semestre y reprueba una materia de primero.
-            self.sistema.confirmar_semestre(repetidor, carrera, 2, "A", self.grupos, self.reservas)
-            repetidor.registrar_resultado_academico(materia_regular, "Reprobada", 5.5)
-            repetidor.asignar_materia_arrastre(materia_regular)
+        # Reutiliza los dos primeros estudiantes demo si ya existían de una carga anterior.
+        demo_ids = ("0990000001", "0990000002")
+        demos_existentes = [e for cedula in demo_ids
+                            for e in self.estudiantes if e.cedula == cedula]
+        candidatos = list(estudiantes_nuevos) + [
+            e for e in demos_existentes if e not in estudiantes_nuevos
+        ]
+        if len(candidatos) < 2:
+            return "No hay dos estudiantes demo disponibles para mostrar el arrastre."
+        regular, repetidor = candidatos[:2]
+
+        try:
+            if regular.nivel is None:
+                self.sistema.confirmar_semestre(regular, carrera, 1, "A", self.grupos, self.reservas)
+            elif regular.nivel != 1 or regular.carrera is not carrera:
+                return f"{regular.nombre} ya tiene otro semestre confirmado; no se modificó."
+
+            # Una materia común del primer semestre, con horario y docente reales.
+            materia = next((m for m in primero.materias
+                            if m.horarios and m.profesor), None)
+            if materia is None:
+                materia = next((m for m in primero.materias
+                                if m.profesor and m.horas_semanales), None)
+            if materia is None:
+                materia = next((m for m in primero.materias if m.horas_semanales), None)
+                docente = next((p for p in self.profesores if p.especialidad), None)
+                if materia is None or docente is None:
+                    return "Asigna un docente y horas a una materia de primero para preparar el ejemplo."
+                materia.asignar_profesor(docente)
+
+            if not materia.horarios:
+                if not materia.profesor.disponibilidad:
+                    for dia in ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes"):
+                        materia.profesor.agregar_disponibilidad(dia, "07:00", "12:00")
+                resultado = self.sistema.generar_horario_estudiante(
+                    regular, [materia], self._franjas_de_jornada("Matutina"), self.aulas
+                )
+                if resultado["pendientes"]:
+                    return "No se pudo generar la clase de demostración: " + resultado["pendientes"][0][1]
+            elif materia not in regular.materias:
+                if not regular.asignar_materia(materia):
+                    return "No se pudo matricular al estudiante regular en la materia común."
+
+            if repetidor.nivel is None:
+                self.sistema.confirmar_semestre(repetidor, carrera, 2, "A", self.grupos, self.reservas)
+            elif repetidor.nivel != 2 or repetidor.carrera is not carrera:
+                return f"{repetidor.nombre} ya tiene otro semestre confirmado; no se modificó."
+
+            if materia not in repetidor.materias_arrastre:
+                if materia in repetidor.materias:
+                    repetidor.retirar_materia(materia)
+                historial = repetidor.historial_academico.get(materia.codigo)
+                if not historial or historial.get("resultado") != "Reprobada":
+                    if materia in repetidor.materias:
+                        repetidor.retirar_materia(materia)
+                    repetidor.registrar_resultado_academico(materia, "Reprobada", 5.5)
+                repetidor.asignar_materia_arrastre(materia)
+
+            self._sincronizar_horarios()
+            self._guardar()
             return (
-                f"Casos demo: {regular.nombre} {regular.apellido} (1° A regular) y "
-                f"{repetidor.nombre} {repetidor.apellido} (2° A con arrastre de "
-                f"{materia_regular.nombre})."
+                f"Ejemplo listo: {regular.nombre} {regular.apellido} cursa 1° A; "
+                f"{repetidor.nombre} {repetidor.apellido} cursa 2° A y arrastra "
+                f"{materia.nombre} de 1° semestre."
             )
         except (ValueError, StopIteration) as error:
-            return "No se completó el caso de repetición: " + str(error)
+            return "No se completó el ejemplo de arrastre: " + str(error)
 
     def _cargar_datos_demo(self):
         """Carga recursos de prueba y personas sin asignaciones académicas."""
@@ -1410,9 +1440,9 @@ class AuloraApp(tk.Tk):
             self.carreras, self.materias, self.aulas, self.horarios, self.grupos)
         profesores, estudiantes = self.sistema.generar_personas_demo(self.profesores, self.estudiantes)
         if not profesores and not estudiantes and not any(recursos.values()):
-            casos_existentes = [e for e in self.estudiantes if e.cedula in ("0990000001", "0990000002")]
-            if len(casos_existentes) >= 2:
-                messagebox.showinfo("Entorno de demostración", "Los recursos y casos demo ya están registrados.")
+            # Aunque el catálogo ya exista, se vuelve a comprobar/preparar el caso de arrastre.
+            if not any(e.cedula in ("0990000001", "0990000002") for e in self.estudiantes):
+                messagebox.showinfo("Entorno de demostración", "Los datos demo ya están cargados.")
                 return
         self.profesores.extend(profesores)
         self.estudiantes.extend(estudiantes)
