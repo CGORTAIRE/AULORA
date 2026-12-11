@@ -14,7 +14,7 @@ class ServicioInscripcionAcademica:
         return g if (g.carrera is estudiante.carrera and g.nivel == estudiante.nivel
                      and g.paralelo == estudiante.paralelo) else None
 
-    def confirmar(self, estudiante, carrera, nivel, paralelo, grupos, reservas):
+    def confirmar(self, estudiante, carrera, nivel, paralelo, grupos, reservas, *, diferir_matricula=False):
         if estudiante is None or carrera is None or paralelo not in GrupoAcademico.JORNADAS:
             raise ValueError('Selecciona estudiante, carrera, semestre y paralelo.')
         bases = [m for m in carrera.consultar_materias() if m.nivel == nivel]
@@ -52,10 +52,16 @@ class ServicioInscripcionAcademica:
         estudiante.nivel = nivel
         estudiante.paralelo = paralelo
         destino.agregar_estudiante(estudiante)
-        # La confirmación del semestre NO matricula automáticamente las
-        # materias regulares: primero se registran los arrastres individuales.
-        # La generación del horario del paralelo realiza después la matrícula
-        # regular y omite únicamente las materias que choquen para ese alumno.
+        # El flujo tradicional conserva su comportamiento. La interfaz puede
+        # diferir la matrícula regular cuando primero debe registrar arrastres.
+        if not diferir_matricula:
+            for materia in destino.materias:
+                if materia.horarios and not estudiante.asignar_materia(materia):
+                    destino.retirar_estudiante(estudiante)
+                    raise ValueError(
+                        f"No se pudo matricular {materia.nombre}: existe un cruce "
+                        "o no cumple sus prerrequisitos."
+                    )
         if destino not in grupos:
             grupos.append(destino)
         return destino
