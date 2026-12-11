@@ -1368,8 +1368,10 @@ class AuloraApp(tk.Tk):
                 docente = next((p for p in self.profesores if p.especialidad), None)
                 if materia_regular is None or docente is None:
                     return "Falta una materia con horas o un docente para el caso de repetición."
-                docente.agregar_disponibilidad("Viernes", "07:00", "12:00")
                 materia_regular.asignar_profesor(docente)
+            if not materia_regular.profesor.disponibilidad:
+                for dia in ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes"):
+                    materia_regular.profesor.agregar_disponibilidad(dia, "07:00", "12:00")
             resultado = self.sistema.generar_horario_estudiante(
                 regular, [materia_regular], self._franjas_de_jornada("Matutina"), self.aulas
             )
@@ -1408,22 +1410,25 @@ class AuloraApp(tk.Tk):
             self.carreras, self.materias, self.aulas, self.horarios, self.grupos)
         profesores, estudiantes = self.sistema.generar_personas_demo(self.profesores, self.estudiantes)
         if not profesores and not estudiantes and not any(recursos.values()):
-            messagebox.showinfo("Entorno de demostración", "Los datos de demostración ya están registrados.")
-            return
+            casos_existentes = [e for e in self.estudiantes if e.cedula in ("0990000001", "0990000002")]
+            if len(casos_existentes) >= 2:
+                messagebox.showinfo("Entorno de demostración", "Los recursos y casos demo ya están registrados.")
+                return
         self.profesores.extend(profesores)
         self.estudiantes.extend(estudiantes)
         detalle = f"{len(profesores)} docentes y {len(estudiantes)} estudiantes nuevos; " + ", ".join(
             f"{cantidad} {nombre}" for nombre, cantidad in recursos.items())
         casos_repeticion = self._preparar_demo_repetidores(estudiantes)
-        detalle += "\\n" + casos_repeticion
+        detalle += "\n" + casos_repeticion
         self._registrar_cambio("Carga de demostración", "Entorno", detalle,
                                ServicioEntornoDemo, "cargar",
                                "Recursos de prueba y personas nuevas sin asignaciones académicas")
         self._refrescar_todo()
-        messagebox.showinfo("Entorno de demostración", detalle + ".\n\n"
-                            "Las personas nuevas no tienen asignaciones. "
-                            "Confirma el semestre en Asignaciones → Preparar información → D.\n"
-                            "Las materias nuevas tienen 4 horas semanales por defecto, ajustables.")
+        messagebox.showinfo(
+            "Entorno de demostración",
+            detalle + "\n\nConsulta los casos desde Asignaciones → Consultar horario. "
+            "El estudiante repetidor debe mostrar la materia de primero como REPETIDA / ARRASTRE."
+        )
 
     def _combo(self, parent, etiqueta):
         fila = ttk.Frame(parent)
