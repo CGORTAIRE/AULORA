@@ -1071,6 +1071,13 @@ class AuloraApp(tk.Tk):
         self.relaciones_info.pack(anchor="w", padx=24, pady=(2, 8))
 
     @staticmethod
+    def _etiqueta_estudiante_consulta(e):
+        repetidas = len(e.materias_arrastre)
+        marca = f" · {repetidas} REPETIDA(S)" if repetidas else ""
+        contexto = f"{e.nivel}° {e.paralelo}" if e.nivel is not None else "Sin semestre"
+        return f"{e.cedula} - {e.nombre} {e.apellido} · {contexto}{marca}"
+
+    @staticmethod
     def _etiqueta_estudiante(e):
         contexto = f"{e.nivel}° {e.paralelo}" if e.nivel is not None else "Sin semestre"
         return f"{e.cedula} - {e.nombre} {e.apellido} · {contexto}"
@@ -1225,7 +1232,7 @@ class AuloraApp(tk.Tk):
     def _actualizar_consulta(self, evento=None):
         estudiante = self._objeto_combo(
             self.cmb_estudiante_consulta, self.estudiantes,
-            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+            self._etiqueta_estudiante_consulta
         )
         profesor = self._objeto_combo(
             self.cmb_profesor_consulta, self.profesores,
@@ -1316,7 +1323,7 @@ class AuloraApp(tk.Tk):
     def _ver_horario_desde_consulta(self):
         estudiante = self._objeto_combo(
             self.cmb_estudiante_consulta, self.estudiantes,
-            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+            self._etiqueta_estudiante_consulta
         )
         if estudiante is None:
             messagebox.showwarning("Falta estudiante", "Selecciona al estudiante que deseas consultar.")
@@ -1336,6 +1343,55 @@ class AuloraApp(tk.Tk):
             mensaje_vacio="Este estudiante todavía no tiene clases asignadas.",
             jornada=estudiante.jornada
         )
+
+    def _preparar_demo_repetidores(self, estudiantes_nuevos):
+        """Prepara dos casos demostrativos: alumno regular y alumno con arrastre.
+
+        Se limita a estudiantes recién creados por el cargador demo y evita
+        tocar matrículas o grupos reales ya existentes.
+        """
+        if len(estudiantes_nuevos) < 2 or not self.carreras:
+            return "No hay estudiantes demo suficientes para crear los casos."
+        carrera = next((c for c in self.carreras if c.codigo == "TI-ULEAM"), self.carreras[0])
+        primero = next((g for g in self.grupos if g.carrera is carrera and g.nivel == 1 and g.paralelo == "A"), None)
+        segundo = next((g for g in self.grupos if g.carrera is carrera and g.nivel == 2 and g.paralelo == "A"), None)
+        if primero is None or segundo is None:
+            return "No existen los paralelos 1° A y 2° A para la demostración."
+        regular, repetidor = estudiantes_nuevos[:2]
+        try:
+            # El caso regular pertenece a primero A.
+            self.sistema.confirmar_semestre(regular, carrera, 1, "A", self.grupos, self.reservas)
+            # Selecciona una materia de primero con docente y crea una clase real.
+            materia_regular = next((m for m in primero.materias if m.profesor and m.horas_semanales), None)
+            if materia_regular is None:
+                materia_regular = next((m for m in primero.materias if m.horas_semanales), None)
+                docente = next((p for p in self.profesores if p.especialidad), None)
+                if materia_regular is None or docente is None:
+                    return "Falta una materia con horas o un docente para el caso de repetición."
+                docente.agregar_disponibilidad("Viernes", "07:00", "12:00")
+                materia_regular.asignar_profesor(docente)
+            resultado = self.sistema.generar_horario_estudiante(
+                regular, [materia_regular], self._franjas_de_jornada("Matutina"), self.aulas
+            )
+            if resultado["pendientes"]:
+                return "No se pudo preparar la clase base: " + resultado["pendientes"][0][1]
+            for _, horario, _ in resultado["asignados"]:
+                if horario not in primero.horarios:
+                    primero.horarios.append(horario)
+                if horario not in self.horarios:
+                    self.horarios.append(horario)
+
+            # El segundo alumno cursa segundo semestre y reprueba una materia de primero.
+            self.sistema.confirmar_semestre(repetidor, carrera, 2, "A", self.grupos, self.reservas)
+            repetidor.registrar_resultado_academico(materia_regular, "Reprobada", 5.5)
+            repetidor.asignar_materia_arrastre(materia_regular)
+            return (
+                f"Casos demo: {regular.nombre} {regular.apellido} (1° A regular) y "
+                f"{repetidor.nombre} {repetidor.apellido} (2° A con arrastre de "
+                f"{materia_regular.nombre})."
+            )
+        except (ValueError, StopIteration) as error:
+            return "No se completó el caso de repetición: " + str(error)
 
     def _cargar_datos_demo(self):
         """Carga recursos de prueba y personas sin asignaciones académicas."""
@@ -1358,6 +1414,8 @@ class AuloraApp(tk.Tk):
         self.estudiantes.extend(estudiantes)
         detalle = f"{len(profesores)} docentes y {len(estudiantes)} estudiantes nuevos; " + ", ".join(
             f"{cantidad} {nombre}" for nombre, cantidad in recursos.items())
+        casos_repeticion = self._preparar_demo_repetidores(estudiantes)
+        detalle += "\\n" + casos_repeticion
         self._registrar_cambio("Carga de demostración", "Entorno", detalle,
                                ServicioEntornoDemo, "cargar",
                                "Recursos de prueba y personas nuevas sin asignaciones académicas")
@@ -1397,7 +1455,7 @@ class AuloraApp(tk.Tk):
         llenar("cmb_profesor", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
         if hasattr(self, "lista_materias_prof"):
             self._actualizar_paralelos_docentes()
-        llenar("cmb_estudiante_consulta", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
+        llenar("cmb_estudiante_consulta", self.estudiantes, lambda o: self._etiqueta_estudiante_consulta(o))
         llenar("cmb_profesor_consulta", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
         if hasattr(self, "cmb_nivel_consulta"):
             self._actualizar_grupos_consulta()
