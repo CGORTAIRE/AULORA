@@ -124,8 +124,12 @@ class SistemaAulora:
     def grupo_estudiante(self, estudiante, grupos):
         return self.__inscripcion.grupo_estudiante(estudiante, grupos)
 
-    def confirmar_semestre(self, estudiante, carrera, nivel, paralelo, grupos, reservas):
-        return self.__inscripcion.confirmar(estudiante, carrera, nivel, paralelo, grupos, reservas)
+    def confirmar_semestre(self, estudiante, carrera, nivel, paralelo, grupos, reservas, *, diferir_matricula=False):
+        """Confirma contexto; permite diferir materias regulares para registrar arrastres primero."""
+        return self.__inscripcion.confirmar(
+            estudiante, carrera, nivel, paralelo, grupos, reservas,
+            diferir_matricula=diferir_matricula
+        )
 
     def materias_tutoria(self, estudiante, grupos):
         return self.__tutorias.materias(estudiante, grupos)
