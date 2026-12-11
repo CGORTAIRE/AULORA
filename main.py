@@ -272,18 +272,64 @@ def main():
         print("  ", horario)
 
     # ---------------------------------------------------------
-    # 4. CONFLICTO INDIVIDUAL Y CAPACIDAD DEL AULA
+    # 4. REGRESIÓN: MATERIA AGREGADA DESPUÉS DE CREAR EL PARALELO
     # ---------------------------------------------------------
-    print("\n4. MATRÍCULA, CRUCES INDIVIDUALES Y CAPACIDAD")
+    print("\n4. MATERIA NUEVA Y SINCRONIZACIÓN DEL PARALELO")
+
+    docente_mecatronica = Profesor(
+        11, "1300000011", "Elena", "Vera", "Mecatrónica"
+    )
+    registrar_disponibilidad_completa(docente_mecatronica)
+    mecatronica = Materia(
+        20, "MEC-101", "Mecatrónica", 3, 1,
+        horas_semanales=1
+    )
+    mecatronica.asignar_profesor(docente_mecatronica)
+    carrera.agregar_materia(mecatronica)
+    grupo.agregar_materia(mecatronica)
+    franjas_mecatronica = [
+        fabrica.crear(60, "Viernes", "09:00", "10:00"),
+        fabrica.crear(61, "Sábado", "09:00", "10:00"),
+    ]
+    resultado_mecatronica = sistema.generar_horario_grupo(
+        grupo, franjas_mecatronica, [aula_teoria, aula_laboratorio]
+    )
+    prueba.comprobar(
+        "Materia nueva: Mecatrónica entra al grupo creado previamente",
+        mecatronica in grupo.materias
+    )
+    prueba.comprobar(
+        "Materia nueva: el generador asigna Mecatrónica automáticamente",
+        any(m.codigo == "MEC-101" for m, _, _ in resultado_mecatronica["asignados"])
+        and not any(m is mecatronica for m, _ in resultado_mecatronica["pendientes"])
+    )
+    prueba.comprobar(
+        "Materia nueva: los estudiantes del paralelo quedan matriculados",
+        all(mecatronica in e.materias for e in estudiantes)
+    )
+    prueba.comprobar(
+        "Materia nueva: completa sus horas semanales",
+        mecatronica.horas_programadas == 1
+    )
+
+    # ---------------------------------------------------------
+    # 5. CONFLICTO INDIVIDUAL Y CAPACIDAD DEL AULA
+    # ---------------------------------------------------------
+    print("\n5. MATRÍCULA, CRUCES INDIVIDUALES Y CAPACIDAD")
 
     materia_choque = Materia(
         5, "CHOQUE", "Materia con cruce", 2, 1, horas_semanales=1
     )
     carrera.agregar_materia(materia_choque)
-    materia_choque.asignar_profesor(docente_lab)
+    docente_choque = Profesor(
+        12, "1300000012", "Marco", "Díaz", "General"
+    )
+    registrar_disponibilidad_completa(docente_choque)
+    materia_choque.asignar_profesor(docente_choque)
+    aula_choque = Aula(4, "A-104", "Aula de prueba de conflictos", 35, "Teoría")
     horario_choque = fabrica.crear(20, "Lunes", "08:00", "09:00")
     choque_asignado = sistema.asignar_horario(
-        horario_choque, materia_choque, docente_lab, aula_laboratorio
+        horario_choque, materia_choque, docente_choque, aula_choque
     )
     prueba.comprobar(
         "El servicio puede programar una clase independiente",
@@ -327,9 +373,9 @@ def main():
     )
 
     # ---------------------------------------------------------
-    # 5. STRATEGY E INYECCIÓN DE DEPENDENCIAS
+    # 6. STRATEGY E INYECCIÓN DE DEPENDENCIAS
     # ---------------------------------------------------------
-    print("\n5. STRATEGY E INYECCIÓN DE DEPENDENCIAS")
+    print("\n6. STRATEGY E INYECCIÓN DE DEPENDENCIAS")
 
     sistema_restrictivo = SistemaAulora(PoliticaRechazaTodo())
     materia_estrategia = Materia(
@@ -348,9 +394,9 @@ def main():
     )
 
     # ---------------------------------------------------------
-    # 6. EDICIÓN TRANSACCIONAL Y RESTAURACIÓN
+    # 7. EDICIÓN TRANSACCIONAL Y RESTAURACIÓN
     # ---------------------------------------------------------
-    print("\n6. EDICIÓN Y CONTROL DE CAMBIOS")
+    print("\n7. EDICIÓN Y CONTROL DE CAMBIOS")
 
     clase_poo = poo.horarios[0]
     edicion_correcta = sistema.editar_horario(
@@ -392,9 +438,9 @@ def main():
     )
 
     # ---------------------------------------------------------
-    # 7. HISTORIAL ACADÉMICO Y MATERIA DE ARRASTRE
+    # 8. HISTORIAL ACADÉMICO Y MATERIA DE ARRASTRE
     # ---------------------------------------------------------
-    print("\n7. HISTORIAL ACADÉMICO Y ARRASTRE")
+    print("\n8. HISTORIAL ACADÉMICO Y ARRASTRE")
 
     materia_anterior = Materia(
         8, "MAT-I", "Matemática I", 3, 1, horas_semanales=1
@@ -433,9 +479,9 @@ def main():
     )
 
     # ---------------------------------------------------------
-    # 8. LIBERACIÓN Y RECHAZO DE DATOS INCOMPLETOS
+    # 9. LIBERACIÓN Y RECHAZO DE DATOS INCOMPLETOS
     # ---------------------------------------------------------
-    print("\n8. LIBERACIÓN Y VALIDACIONES FINALES")
+    print("\n9. LIBERACIÓN Y VALIDACIONES FINALES")
 
     liberacion = sistema.liberar_horario(horario_manual)
     prueba.comprobar(
