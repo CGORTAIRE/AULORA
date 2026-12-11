@@ -1,6 +1,8 @@
 """Caso de uso para asignar clases sin acoplar reglas a la presentación."""
 from typing import Optional
+from modelos.tutoria import HorarioTutoria
 
+from .reglas_jornada import franja_valida
 from .politicas import PoliticaAsignacion, PoliticaSinConflictos
 from .puertos import (
     AulaDisponible,
@@ -26,8 +28,31 @@ class ServicioAsignacionHorarios:
         if horario.estado == "Asignado":
             return False
 
+        es_tutoria = isinstance(horario, HorarioTutoria)
+        jornada = horario.estudiante.jornada if es_tutoria else None
+        if es_tutoria and jornada is None:
+            return False
+        if not franja_valida(horario, jornada, tutoria=es_tutoria):
+            return False
+        if (materia.horas_semanales is None
+                or materia.horas_programadas + horario.duracion_horas > materia.horas_semanales
+                or (not es_tutoria and materia.horas_semanales % 2)):
+            return False
+        if not es_tutoria and any(
+                estudiante.nivel == materia.nivel and estudiante.jornada is not None
+                and not franja_valida(horario, estudiante.jornada)
+                for estudiante in materia.estudiantes):
+            return False
+        if any(horario.se_solapa_con(h) for h in materia.horarios):
+            return False
+        if es_tutoria and any(horario.se_solapa_con(h) for h in horario.estudiante.consultar_horario()):
+            return False
         # La clase solo puede dictarla el docente responsable de la materia.
         if materia.profesor is not None and materia.profesor is not profesor:
+            return False
+
+        # Las aulas de tutoría no se utilizan para clases ordinarias.
+        if (aula.tipo == "Tutoría") != isinstance(horario, HorarioTutoria):
             return False
 
         # Restricciones de la materia: tipo de aula y capacidad.
@@ -42,7 +67,9 @@ class ServicioAsignacionHorarios:
                for otro in estudiante.consultar_horario()):
             return False
 
-        if not self.__politica.es_valida(horario, profesor, aula):
+        if (not profesor.consultar_disponibilidad(horario)
+                or not aula.esta_disponible(horario)
+                or not self.__politica.es_valida(horario, profesor, aula)):
             return False
 
         # La primera asignación fija al docente responsable de la materia.
@@ -60,7 +87,7 @@ class ServicioAsignacionHorarios:
         Una materia tiene un solo docente responsable, por eso un cambio de
         docente se aplica a todas las clases semanales de esa materia.
         """
-        if horario.estado != "Asignado":
+        if horario.estado != "Asignado" or isinstance(horario, HorarioTutoria):
             return False
         materia = horario.materia
         profesor_anterior = materia.profesor

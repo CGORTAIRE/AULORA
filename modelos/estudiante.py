@@ -4,14 +4,20 @@ from .persona import Persona
 class Estudiante(Persona):
     """Estudiante que cursa materias y consulta su horario."""
 
-    def __init__(self, id_estudiante, cedula, nombre, apellido, nivel, paralelo='A', jornada='Matutina'):
+    def __init__(self, id_estudiante, cedula, nombre, apellido, nivel=None, paralelo='A', jornada='Matutina'):
         super().__init__(id_estudiante, cedula, nombre, apellido)
-        self.nivel = nivel
-        self.paralelo = paralelo
-        self.jornada = jornada
+        # Un registro personal puede existir antes de la confirmación académica.
+        self.__nivel = None
+        self.__paralelo = None
+        self.__jornada = None
+        if nivel is not None:
+            self.nivel = nivel
+            self.paralelo = paralelo
+            self.jornada = jornada
         self.__materias = []
         self.__materias_arrastre = []
         self.__historial_academico = {}
+        self.__tutorias = []
         self.__carrera = None
 
     @property
@@ -24,7 +30,7 @@ class Estudiante(Persona):
 
     @nivel.setter
     def nivel(self, valor):
-        if valor <= 0:
+        if not isinstance(valor, int) or isinstance(valor, bool) or valor <= 0:
             raise ValueError("El nivel debe ser mayor que 0")
         self.__nivel = valor
 
@@ -80,6 +86,8 @@ class Estudiante(Persona):
         """
         if resultado not in ("Aprobada", "Reprobada"):
             raise ValueError("El resultado debe ser Aprobada o Reprobada.")
+        if self.nivel is None:
+            raise ValueError("Confirma primero el semestre del estudiante.")
         if materia.nivel >= self.nivel:
             raise ValueError("Solo se registran resultados de semestres anteriores.")
         if self.__carrera is None:
@@ -111,6 +119,8 @@ class Estudiante(Persona):
         La materia debe tener un horario generado. Reutiliza la matrícula
         normal para validar carrera, cupo y cruces individuales.
         """
+        if self.nivel is None:
+            raise ValueError("Confirma primero el semestre del estudiante.")
         if materia.nivel >= self.nivel:
             raise ValueError("El arrastre debe pertenecer a un semestre anterior")
         historial = getattr(self, "_Estudiante__historial_academico", {}).get(materia.codigo)
@@ -150,6 +160,8 @@ class Estudiante(Persona):
 
     def motivo_rechazo(self, materia):
         """Explica por qué no puede matricularse; None si sí puede."""
+        if self.nivel is None:
+            return "Confirma primero el semestre del estudiante"
         if materia in self.__materias:
             return "Ya está matriculado en la materia"
         if self.__carrera and not any(
@@ -160,10 +172,9 @@ class Estudiante(Persona):
         if not materia.tiene_cupo():
             return "El aula no tiene capacidad para más estudiantes"
         for h_nuevo in materia.horarios:
-            for otra in self.__materias:
-                for h_otro in otra.horarios:
-                    if h_nuevo.se_solapa_con(h_otro):
-                        return "Se cruza con el horario del estudiante"
+            for h_otro in self.consultar_horario():
+                if h_nuevo.se_solapa_con(h_otro):
+                    return "Se cruza con el horario del estudiante"
         return None
 
     def asignar_materia(self, materia):
@@ -182,12 +193,28 @@ class Estudiante(Persona):
         if materia in self.materias_arrastre:
             self.__materias_arrastre.remove(materia)
 
+    @property
+    def tutorias(self):
+        return list(getattr(self, "_Estudiante__tutorias", []))
+
+    def agregar_tutoria(self, horario):
+        from .tutoria import HorarioTutoria
+        if not isinstance(horario, HorarioTutoria) or horario.estudiante is not self or horario.estado != "Asignado":
+            raise ValueError("La tutoría no corresponde al estudiante.")
+        if any(horario.se_solapa_con(h) for h in self.consultar_horario()):
+            raise ValueError("La tutoría se cruza con el horario del estudiante.")
+        self.__tutorias = self.tutorias + [horario]
+
+    def retirar_tutoria(self, horario):
+        self.__tutorias = [h for h in self.tutorias if h is not horario]
+
     def consultar_horario(self):
         """Devuelve una copia de los horarios de sus materias."""
         horarios = []
         for materia in self.__materias:
             horarios.extend(materia.horarios)
-        return horarios
+        return horarios + [h for h in self.tutorias if h.estado == "Asignado"]
 
     def __str__(self):
-        return f"Estudiante({self.nombre} {self.apellido}, nivel {self.nivel}, paralelo {self.paralelo})"
+        contexto = f"nivel {self.nivel}, paralelo {self.paralelo}" if self.nivel is not None else "sin semestre"
+        return f"Estudiante({self.nombre} {self.apellido}, {contexto})"

@@ -1,6 +1,7 @@
 class Materia:
+    HORAS_SEMANALES_POR_DEFECTO = 4
 
-    def __init__(self, id_materia, codigo, nombre, creditos, nivel, tipo_aula=None, horas_semanales=None):
+    def __init__(self, id_materia, codigo, nombre, creditos, nivel, tipo_aula=None, horas_semanales=HORAS_SEMANALES_POR_DEFECTO):
         self.__id_materia = id_materia
         self.__codigo = codigo
         self.nombre = nombre

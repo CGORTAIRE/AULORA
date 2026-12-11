@@ -95,7 +95,7 @@ def main():
     )
     laboratorio = Materia(
         3, "LAB", "Prácticas de laboratorio",
-        2, 1, tipo_aula="Laboratorio", horas_semanales=1
+        2, 1, tipo_aula="Laboratorio", horas_semanales=2
     )
 
     for materia in (poo, bd, laboratorio):
@@ -162,13 +162,13 @@ def main():
         grupo.paralelo == "A" and grupo.jornada == "Matutina"
     )
 
-    horario_fabrica = fabrica.crear(1, "Viernes", "14:00", "15:00")
+    horario_fabrica = fabrica.crear(1, "Viernes", "13:00", "15:00")
     prueba.comprobar(
         "Factory: crea correctamente un objeto Horario",
         isinstance(horario_fabrica, Horario) and horario_fabrica.estado == "Libre"
     )
 
-    horario_manual = fabrica.crear(2, "Viernes", "08:00", "09:00")
+    horario_manual = fabrica.crear(2, "Viernes", "07:00", "09:00")
     asignacion_manual = sistema.asignar_horario(
         horario_manual, laboratorio, docente_lab, aula_laboratorio
     )
@@ -179,11 +179,11 @@ def main():
 
     # Debe rechazarse: el docente ya está ocupado en el mismo intervalo.
     materia_conflicto_docente = Materia(
-        4, "CON-DOC", "Conflicto docente", 2, 1, horas_semanales=1
+        4, "CON-DOC", "Conflicto docente", 2, 1, horas_semanales=2
     )
     materia_conflicto_docente.asignar_profesor(docente_lab)
     horario_conflicto_docente = fabrica.crear(
-        3, "Viernes", "08:30", "09:30"
+        3, "Viernes", "07:00", "09:00"
     )
     prueba.comprobar(
         "Rechaza cruce de horario del docente",
@@ -197,14 +197,14 @@ def main():
     docente_aula = Profesor(
         10, "1300000010", "Rosa", "Díaz", "Laboratorio"
     )
-    docente_aula.agregar_disponibilidad("Viernes", "08:00", "10:00")
+    docente_aula.agregar_disponibilidad("Viernes", "07:00", "11:00")
     materia_conflicto_aula = Materia(
         10, "CON-AULA", "Conflicto de aula", 2, 1,
-        tipo_aula="Laboratorio", horas_semanales=1
+        tipo_aula="Laboratorio", horas_semanales=2
     )
     materia_conflicto_aula.asignar_profesor(docente_aula)
     horario_conflicto_aula = fabrica.crear(
-        31, "Viernes", "08:30", "09:30"
+        31, "Viernes", "07:00", "09:00"
     )
     prueba.comprobar(
         "Rechaza cruce de horario del aula",
@@ -216,7 +216,7 @@ def main():
     )
 
     # Debe rechazarse: el aula de teoría no cumple el tipo solicitado.
-    horario_tipo = fabrica.crear(4, "Viernes", "10:00", "11:00")
+    horario_tipo = fabrica.crear(4, "Viernes", "09:00", "11:00")
     prueba.comprobar(
         "Rechaza aula de tipo incorrecto",
         not sistema.asignar_horario(
@@ -230,14 +230,14 @@ def main():
     print("\n3. GENERACIÓN AUTOMÁTICA DEL PARALELO COMPLETO")
 
     franjas_grupo = [
-        fabrica.crear(10, "Lunes", "08:00", "09:00"),
-        fabrica.crear(11, "Lunes", "09:00", "10:00"),
-        fabrica.crear(12, "Martes", "08:00", "09:00"),
-        fabrica.crear(13, "Martes", "09:00", "10:00"),
-        fabrica.crear(14, "Miércoles", "08:00", "09:00"),
-        fabrica.crear(15, "Miércoles", "09:00", "10:00"),
-        fabrica.crear(16, "Jueves", "08:00", "09:00"),
-        fabrica.crear(17, "Jueves", "09:00", "10:00"),
+        fabrica.crear(10, "Lunes", "07:00", "09:00"),
+        fabrica.crear(11, "Lunes", "09:00", "11:00"),
+        fabrica.crear(12, "Martes", "07:00", "09:00"),
+        fabrica.crear(13, "Martes", "09:00", "11:00"),
+        fabrica.crear(14, "Miércoles", "07:00", "09:00"),
+        fabrica.crear(15, "Miércoles", "09:00", "11:00"),
+        fabrica.crear(16, "Jueves", "07:00", "09:00"),
+        fabrica.crear(17, "Jueves", "09:00", "11:00"),
     ]
 
     resultado_grupo = sistema.generar_horario_grupo(
@@ -272,64 +272,24 @@ def main():
         print("  ", horario)
 
     # ---------------------------------------------------------
-    # 4. REGRESIÓN: MATERIA AGREGADA DESPUÉS DE CREAR EL PARALELO
+    # 4. CONFLICTO INDIVIDUAL Y CAPACIDAD DEL AULA
     # ---------------------------------------------------------
-    print("\n4. MATERIA NUEVA Y SINCRONIZACIÓN DEL PARALELO")
-
-    docente_mecatronica = Profesor(
-        11, "1300000011", "Elena", "Vera", "Mecatrónica"
-    )
-    registrar_disponibilidad_completa(docente_mecatronica)
-    mecatronica = Materia(
-        20, "MEC-101", "Mecatrónica", 3, 1,
-        horas_semanales=1
-    )
-    mecatronica.asignar_profesor(docente_mecatronica)
-    carrera.agregar_materia(mecatronica)
-    grupo.agregar_materia(mecatronica)
-    franjas_mecatronica = [
-        fabrica.crear(60, "Viernes", "09:00", "10:00"),
-        fabrica.crear(61, "Sábado", "09:00", "10:00"),
-    ]
-    resultado_mecatronica = sistema.generar_horario_grupo(
-        grupo, franjas_mecatronica, [aula_teoria, aula_laboratorio]
-    )
-    prueba.comprobar(
-        "Materia nueva: Mecatrónica entra al grupo creado previamente",
-        mecatronica in grupo.materias
-    )
-    prueba.comprobar(
-        "Materia nueva: el generador asigna Mecatrónica automáticamente",
-        any(m.codigo == "MEC-101" for m, _, _ in resultado_mecatronica["asignados"])
-        and not any(m is mecatronica for m, _ in resultado_mecatronica["pendientes"])
-    )
-    prueba.comprobar(
-        "Materia nueva: los estudiantes del paralelo quedan matriculados",
-        all(mecatronica in e.materias for e in estudiantes)
-    )
-    prueba.comprobar(
-        "Materia nueva: completa sus horas semanales",
-        mecatronica.horas_programadas == 1
-    )
-
-    # ---------------------------------------------------------
-    # 5. CONFLICTO INDIVIDUAL Y CAPACIDAD DEL AULA
-    # ---------------------------------------------------------
-    print("\n5. MATRÍCULA, CRUCES INDIVIDUALES Y CAPACIDAD")
+    print("\n4. MATRÍCULA, CRUCES INDIVIDUALES Y CAPACIDAD")
 
     materia_choque = Materia(
-        5, "CHOQUE", "Materia con cruce", 2, 1, horas_semanales=1
+        5, "CHOQUE", "Materia con cruce", 2, 1, horas_semanales=2
     )
     carrera.agregar_materia(materia_choque)
-    docente_choque = Profesor(
-        12, "1300000012", "Marco", "Díaz", "General"
-    )
-    registrar_disponibilidad_completa(docente_choque)
-    materia_choque.asignar_profesor(docente_choque)
-    aula_choque = Aula(4, "A-104", "Aula de prueba de conflictos", 35, "Teoría")
-    horario_choque = fabrica.crear(20, "Lunes", "08:00", "09:00")
+    # Aísla el conflicto de matrícula: recursos distintos, misma hora real.
+    docente_independiente = Profesor(11, "1300000019", "Elena", "Paz")
+    registrar_disponibilidad_completa(docente_independiente)
+    aula_independiente = Aula(4, "A-104", "Aula independiente", 30, "Teoría")
+    materia_choque.asignar_profesor(docente_independiente)
+    clase_existente = estudiantes[0].consultar_horario()[0]
+    horario_choque = fabrica.crear(20, clase_existente.dia_semana,
+                                   clase_existente.hora_inicio, clase_existente.hora_fin)
     choque_asignado = sistema.asignar_horario(
-        horario_choque, materia_choque, docente_choque, aula_choque
+        horario_choque, materia_choque, docente_independiente, aula_independiente
     )
     prueba.comprobar(
         "El servicio puede programar una clase independiente",
@@ -337,14 +297,14 @@ def main():
     )
     prueba.comprobar(
         "Rechaza matrícula individual cuando se cruza con otra materia",
-        not estudiantes[0].asignar_materia(materia_choque)
+        choque_asignado and not estudiantes[0].asignar_materia(materia_choque)
     )
 
     materia_cupo = Materia(
-        6, "CUPO", "Materia con cupo limitado", 2, 1, horas_semanales=1
+        6, "CUPO", "Materia con cupo limitado", 2, 1, horas_semanales=2
     )
     materia_cupo.asignar_profesor(docente_lab)
-    horario_cupo = fabrica.crear(21, "Viernes", "11:00", "12:00")
+    horario_cupo = fabrica.crear(21, "Viernes", "09:00", "11:00")
     prueba.comprobar(
         "Permite programar una clase en un aula pequeña disponible",
         sistema.asignar_horario(
@@ -373,17 +333,17 @@ def main():
     )
 
     # ---------------------------------------------------------
-    # 6. STRATEGY E INYECCIÓN DE DEPENDENCIAS
+    # 5. STRATEGY E INYECCIÓN DE DEPENDENCIAS
     # ---------------------------------------------------------
-    print("\n6. STRATEGY E INYECCIÓN DE DEPENDENCIAS")
+    print("\n5. STRATEGY E INYECCIÓN DE DEPENDENCIAS")
 
     sistema_restrictivo = SistemaAulora(PoliticaRechazaTodo())
     materia_estrategia = Materia(
         7, "ESTRATEGIA", "Prueba de estrategia", 2, 1,
-        horas_semanales=1
+        horas_semanales=2
     )
     materia_estrategia.asignar_profesor(docente_poo)
-    horario_estrategia = fabrica.crear(30, "Sábado", "14:00", "15:00")
+    horario_estrategia = fabrica.crear(30, "Sábado", "13:00", "15:00")
     prueba.comprobar(
         "Strategy: la política alternativa puede rechazar una asignación",
         not sistema_restrictivo.asignar_horario(
@@ -394,18 +354,18 @@ def main():
     )
 
     # ---------------------------------------------------------
-    # 7. EDICIÓN TRANSACCIONAL Y RESTAURACIÓN
+    # 6. EDICIÓN TRANSACCIONAL Y RESTAURACIÓN
     # ---------------------------------------------------------
-    print("\n7. EDICIÓN Y CONTROL DE CAMBIOS")
+    print("\n6. EDICIÓN Y CONTROL DE CAMBIOS")
 
     clase_poo = poo.horarios[0]
     edicion_correcta = sistema.editar_horario(
-        clase_poo, clase_poo.dia_semana, "12:00", "13:00",
+        clase_poo, "Sábado", "07:00", "09:00",
         docente_poo, clase_poo.aula
     )
     prueba.comprobar(
         "Edición: permite mover una clase a una franja disponible",
-        edicion_correcta and clase_poo.hora_inicio == "12:00"
+        edicion_correcta and clase_poo.dia_semana == "Sábado" and clase_poo.hora_inicio == "07:00"
     )
 
     docente_sin_tiempo = Profesor(
@@ -438,12 +398,12 @@ def main():
     )
 
     # ---------------------------------------------------------
-    # 8. HISTORIAL ACADÉMICO Y MATERIA DE ARRASTRE
+    # 7. HISTORIAL ACADÉMICO Y MATERIA DE ARRASTRE
     # ---------------------------------------------------------
-    print("\n8. HISTORIAL ACADÉMICO Y ARRASTRE")
+    print("\n7. HISTORIAL ACADÉMICO Y ARRASTRE")
 
     materia_anterior = Materia(
-        8, "MAT-I", "Matemática I", 3, 1, horas_semanales=1
+        8, "MAT-I", "Matemática I", 3, 1, horas_semanales=2
     )
     carrera.agregar_materia(materia_anterior)
     materia_anterior.asignar_profesor(docente_bd)
@@ -454,7 +414,7 @@ def main():
     estudiante_arrastre.asignar_carrera(carrera)
 
     horario_arrastre = fabrica.crear(
-        40, "Sábado", "15:00", "16:00"
+        40, "Sábado", "13:00", "15:00"
     )
     asignacion_arrastre = sistema.asignar_horario(
         horario_arrastre, materia_anterior, docente_bd, aula_teoria
@@ -479,9 +439,9 @@ def main():
     )
 
     # ---------------------------------------------------------
-    # 9. LIBERACIÓN Y RECHAZO DE DATOS INCOMPLETOS
+    # 8. LIBERACIÓN Y RECHAZO DE DATOS INCOMPLETOS
     # ---------------------------------------------------------
-    print("\n9. LIBERACIÓN Y VALIDACIONES FINALES")
+    print("\n8. LIBERACIÓN Y VALIDACIONES FINALES")
 
     liberacion = sistema.liberar_horario(horario_manual)
     prueba.comprobar(
@@ -493,7 +453,7 @@ def main():
     )
 
     materia_sin_horas = Materia(
-        9, "SIN-HORAS", "Materia sin horas configuradas", 2, 1
+        9, "SIN-HORAS", "Materia sin horas configuradas", 2, 1, horas_semanales=None
     )
     materia_sin_horas.asignar_profesor(docente_poo)
     estudiante_sin_horas = Estudiante(
@@ -516,6 +476,71 @@ def main():
     prueba.comprobar(
         "Validación: rechaza horas con formato incorrecto",
         _rechaza_horario_invalido()
+    )
+
+    # 9. Flujo de la interfaz actual: reservas, generación y tutoría individual.
+    print("\n9. RESERVAS Y TUTORÍAS")
+    carrera_nueva = Carrera(20, "DEMO", "Carrera de prueba", "Facultad")
+    base = Materia(20, "M-20", "Materia de prueba", 3, 1)
+    carrera_nueva.agregar_materia(base)
+    alumno = Estudiante(50, "1300000050", "Alumno", "Prueba")
+    grupos, reservas = [], []
+    paralelo = sistema.confirmar_semestre(alumno, carrera_nueva, 1, "A", grupos, reservas)
+    materia = paralelo.materias[0]
+    sistema.asignar_docente(carrera_nueva, 1, grupos, "A", [base.codigo], docente_poo)
+    franjas = [fabrica.crear(60+i, dia, "07:00", "09:00")
+               for i, dia in enumerate(("Jueves", "Viernes"))]
+    for franja in franjas[:]:
+        sistema.reservar_bloque(paralelo, materia, franja, franjas, reservas)
+    resultado = sistema.generar_desde_reservas(paralelo, reservas, franjas, [aula_independiente])
+    prueba.comprobar("Reservas: genera cuatro horas en los bloques elegidos",
+                     len(resultado["asignados"]) == 2 and not resultado["pendientes"] and not reservas)
+    aulas_tutoria = []
+    sistema.preparar_aulas_tutoria(aulas_tutoria)
+    opciones = sistema.horarios_tutoria(alumno, materia, docente_poo, franjas, aulas_tutoria, reservas, grupos)
+    prueba.comprobar("Tutorías: ofrece solo la última hora y cinco aulas exclusivas",
+                     len(aulas_tutoria) == 5 and bool(opciones) and all(
+                         (h.hora_inicio, h.hora_fin) == ("11:00", "12:00") for h in opciones))
+    tutoria = sistema.asignar_tutoria(alumno, materia, docente_poo, opciones[0], aulas_tutoria[0],
+                                     franjas, aulas_tutoria, reservas, grupos)
+    prueba.comprobar("Tutoría individual: aparece en ambas agendas y ocupa el aula",
+                     tutoria in alumno.consultar_horario() and tutoria in docente_poo.horarios_asignados
+                     and tutoria in aulas_tutoria[0].horarios_ocupados and tutoria not in paralelo.horarios)
+    # 10. Regresión del repositorio: nueva materia en un paralelo existente.
+    # Se usa la misma ruta de vinculación y reservas que en la interfaz actual.
+    print("\n10. MATERIA NUEVA Y SINCRONIZACIÓN DEL PARALELO")
+    for i, nombre in enumerate(("Lucía", "Mateo"), start=51):
+        otro = Estudiante(i, f"13000000{i:02d}", nombre, "Prueba")
+        sistema.confirmar_semestre(otro, carrera_nueva, 1, "A", grupos, reservas)
+    mecatronica = Materia(21, "MEC-101", "Mecatrónica", 3, 1)
+    sistema.vincular_materias(carrera_nueva, [mecatronica], grupos, [base, mecatronica])
+    copia_mecatronica = next((m for m in paralelo.materias if m.codigo == "MEC-101"), None)
+    prueba.comprobar(
+        "Materia nueva: Mecatrónica entra al grupo creado previamente",
+        mecatronica in carrera_nueva.consultar_materias() and copia_mecatronica is not None
+        and copia_mecatronica is not mecatronica
+    )
+    docente_mecatronica = Profesor(21, "1300000021", "Elena", "Vera", "Mecatrónica")
+    sistema.asignar_docente(carrera_nueva, 1, grupos, "A", [mecatronica.codigo], docente_mecatronica)
+    nuevas_franjas = [fabrica.crear(80+i, dia, "09:00", "11:00")
+                      for i, dia in enumerate(("Jueves", "Viernes"))]
+    franjas.extend(nuevas_franjas)
+    for franja in nuevas_franjas:
+        sistema.reservar_bloque(paralelo, copia_mecatronica, franja, franjas, reservas)
+    resultado_mecatronica = sistema.generar_desde_reservas(paralelo, reservas, franjas, [aula_independiente])
+    prueba.comprobar(
+        "Materia nueva: el generador asigna Mecatrónica automáticamente",
+        sum(m is copia_mecatronica for m, _, _ in resultado_mecatronica["asignados"]) == 2
+        and not resultado_mecatronica["pendientes"]
+    )
+    prueba.comprobar(
+        "Materia nueva: los estudiantes del paralelo quedan matriculados",
+        len(paralelo.estudiantes) == 3 and all(copia_mecatronica in e.materias for e in paralelo.estudiantes)
+    )
+    prueba.comprobar(
+        "Materia nueva: completa sus horas semanales",
+        copia_mecatronica.horas_programadas == copia_mecatronica.horas_semanales == 4
+        and all(h.duracion_horas == 2 for h in copia_mecatronica.horarios)
     )
 
     # Resumen final.

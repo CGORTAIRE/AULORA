@@ -20,7 +20,9 @@ Organizar las materias, docentes, aulas, estudiantes y franjas horarias de una c
 
 ## Restricciones que valida el sistema
 
-- Sin cruces de profesor, aula ni materias del estudiante.
+- Sin cruces de profesor, aula, estudiante ni paralelo en el flujo de reservas.
+- Bloques regulares fijos de dos horas y límite de horas semanales.
+- Tutorías individuales de una hora, con aulas exclusivas.
 - Capacidad y tipo de aula.
 - Disponibilidad declarada por cada profesor.
 - Estudiantes y materias relacionados por carrera.
@@ -38,7 +40,7 @@ Organizar las materias, docentes, aulas, estudiantes y franjas horarias de una c
 
 ### Unidad 2. Herencia, polimorfismo e inyección de dependencias
 
-- **Herencia:** `Estudiante` y `Profesor` heredan de `Persona`.
+- **Herencia:** `Estudiante` y `Profesor` heredan de `Persona`; `HorarioTutoria` especializa `Horario`.
 - **Clase abstracta:** `Persona` es una clase abstracta y declara `registrar()` como método abstracto.
 - **Polimorfismo:** `Estudiante` y `Profesor` implementan `registrar()` de manera distinta. El programa puede invocarlo sobre una colección de tipo `Persona`.
 - **Interfaces/contratos:** `servicios/puertos.py` declara Protocols pequeños para las capacidades que necesita el servicio.
@@ -52,7 +54,7 @@ Organizar las materias, docentes, aulas, estudiantes y franjas horarias de una c
 | **O — Abierto/cerrado** | Se agregan nuevas políticas de asignación sin modificar el servicio. |
 | **L — Sustitución de Liskov** | Cualquier implementación válida de `PoliticaAsignacion` puede sustituir a la política predeterminada. |
 | **I — Segregación de interfaces** | Los Protocols separan contratos pequeños por capacidad. |
-| **D — Inversión de dependencias** | El servicio depende de `PoliticaAsignacion` y de Protocols, no de implementaciones concretas. |
+| **D — Inversión de dependencias** | El servicio recibe `PoliticaAsignacion` por inyección y utiliza Protocols para los recursos. Algunas reglas específicas del dominio permanecen en el servicio. |
 
 **Patrones implementados — uno de cada categoría:**
 
@@ -62,143 +64,78 @@ Organizar las materias, docentes, aulas, estudiantes y franjas horarias de una c
 
 ## Diagrama de clases
 
+El modelo original se conserva y se amplía con los grupos, reservas y tutorías.
+Consulta [el UML completo de dominio y servicios](docs/uml.md).
+
 ```mermaid
 classDiagram
-    class Persona {
-      <<abstract>>
-      -identificador
-      -cedula
-      -nombre
-      -apellido
-      +registrar() 
-    }
-    class Estudiante {
-      -nivel
-      -materias
-      +registrar()
-      +asignar_materia()
-      +consultar_horario()
-    }
-    class Profesor {
-      -horarios_asignados
-      +registrar()
-      +consultar_disponibilidad()
-    }
-    class Carrera {
-      -codigo
-      -nombre
-      -facultad
-      +agregar_materia()
-      +consultar_materias()
-    }
-    class Materia {
-      -codigo
-      -nombre
-      -creditos
-      -nivel
-      +asignar_profesor()
-      +agregar_horario()
-    }
-    class Aula {
-      -codigo
-      -capacidad
-      -tipo
-      +esta_disponible()
-      +ocupar()
-    }
-    class Horario {
-      -dia_semana
-      -hora_inicio
-      -hora_fin
-      -estado
-      +se_solapa_con()
-      +asignar()
-    }
-    class ServicioAsignacionHorarios {
-      -politica
-      +asignar()
-    }
-    class PoliticaAsignacion {
-      <<abstract>>
-      +es_valida() 
-    }
-    class PoliticaSinConflictos {
-      +es_valida()
-    }
-    class FabricaHorarios {
-      +crear()
-    }
-    class SistemaAulora {
-      -asignador
-      +asignar_horario()
-    }
     Persona <|-- Estudiante
     Persona <|-- Profesor
-    Carrera "1" o-- "*" Materia
-    Estudiante "*" -- "*" Materia : cursa
-    Materia "*" --> "1" Profesor : impartida por
-    Materia "1" o-- "*" Horario
-    Horario "*" --> "1" Aula
-    ServicioAsignacionHorarios --> PoliticaAsignacion
-    PoliticaAsignacion <|-- PoliticaSinConflictos
-    FabricaHorarios ..> Horario : crea
-    SistemaAulora ..> ServicioAsignacionHorarios : fachada
+    Horario <|-- HorarioTutoria
+    Carrera "0..*" o-- "0..*" Materia : catálogo
+    Carrera "1" <-- "0..*" GrupoAcademico
+    GrupoAcademico "0..1" o-- "0..*" Estudiante
+    GrupoAcademico "1" o-- "0..*" Materia : copias por paralelo
+    Estudiante "0..*" -- "0..*" Materia : cursa
+    Materia "0..*" --> "0..1" Profesor : responsable
+    Materia "1" o-- "0..*" Horario : clases
+    Horario "0..*" --> "0..1" Aula
+    Horario "0..*" --> "0..1" Profesor
+    HorarioTutoria "0..*" --> "1" Estudiante
+    ReservaBloque --> GrupoAcademico
+    ReservaBloque --> Materia
+    ReservaBloque --> Horario
 ```
 
 ## Estructura del proyecto
 
 ```text
 AULORA/
-├── main.py
-├── modelos/
-│   ├── persona.py
-│   ├── estudiante.py
-│   ├── profesor.py
-│   ├── carrera.py
-│   ├── materia.py
-│   ├── aula.py
-│   └── horario.py
-├── servicios/
-│   ├── puertos.py
-│   ├── politicas.py
-│   ├── asignacion_horarios.py
-│   ├── fabrica_horarios.py
-│   └── fachada.py
-└── tests/
-    └── test_asignacion_horarios.py
+├── .github/workflows/pruebas.yml
+├── .gitignore
+├── README.md
+├── main.py                 # Demostración y pruebas de integración por consola
+├── interfaz.py             # Presentación gráfica Tkinter
+├── modelos/                # Entidades del dominio y sus relaciones
+├── servicios/              # Casos de uso, políticas, contratos y persistencia
+├── tests/                  # Pruebas unitarias y de regresión
+└── docs/                   # Guía, UML y guion de sustentación
 ```
 
-## Interfaz gráfica
+## Interfaz gráfica y flujo de trabajo
 
-AULORA incluye una interfaz de administración con formularios para registrar, editar y eliminar carreras, materias, profesores, aulas, estudiantes y horarios. También permite vincular materias, asignar profesores, asignar horarios con validación de conflictos y matricular estudiantes.
+- **Inicio:** carga opcional de recursos de demostración: carrera TI, 45 materias, 24 paralelos, aulas, franjas y personas ficticias sin asignaciones. No reemplaza datos existentes.
+- **Registros:** administra carreras, materias, profesores, aulas, estudiantes y franjas base. Vincula las materias a una carrera desde Materias. El servicio de integridad completa las copias faltantes en los paralelos de esa carrera y semestre, sin sustituir docentes, horas personalizadas, reservas ni clases existentes. La matrícula y la generación de horarios se realizan mediante el flujo habitual.
+- **Asignaciones → Preparar información:** consulta la malla por carrera y semestre, asigna responsables, reserva bloques de dos horas y confirma el contexto académico del estudiante.
+- **Asignaciones → Generar horarios:** genera las clases del paralelo a partir de las reservas, permite liberar una clase y programar tutorías individuales.
+- **Asignaciones → Consultar horario:** calendario semanal para estudiantes y docentes, con clases y tutorías, sin edición de datos.
+- **Historial:** consulta el registro de operaciones, archivo y líneas de código; permite limpiarlo sin eliminar los datos académicos.
 
-Ejecutar desde la raíz:
+| Jornada | Clases | Tutorías |
+|---|---|---|
+| Matutina (A) | 07:00–09:00, 09:00–11:00 | 11:00–12:00 |
+| Vespertina (B) | 13:00–15:00, 15:00–17:00 | 17:00–18:00 |
+| Nocturna (C) | 18:00–20:00, 20:00–22:00 | 22:00–23:00 |
 
-```bash
-python interfaz.py
-```
+Las materias nuevas tienen cuatro horas semanales por defecto, ajustables a un número par. Los créditos no se convierten automáticamente en horas. Los bloques se validan por disponibilidad, recursos y jornada; las tutorías usan exclusivamente aulas de tipo Tutoría y la última hora de la jornada. Se conservan cinco aulas de tutoría de demostración. Las reglas de notas y arrastres permanecen en el modelo por compatibilidad académica, pero no forman parte de la interfaz.
 
-La pestaña **Registro de cambios** muestra el archivo y el rango de líneas del método que ejecutó cada operación. Los cambios de la interfaz modifican los datos guardados en `data/aulora.pkl`; no reescriben automáticamente el código fuente. Consulta [la guía de la interfaz](docs/guia_interfaz.md).
+Los datos se guardan en `data/aulora_v2.pkl` mediante reemplazo atómico del archivo. No se suben al repositorio. Carga únicamente archivos pickle de confianza; no son un formato seguro para datos de terceros. Consulta [la guía de la interfaz](docs/guia_interfaz.md).
 
 ## Ejecución y pruebas
 
-Requiere Python 3.10 o superior.
+Requiere Python 3.10 o superior con Tkinter (instalación oficial de Python en Windows; en Linux puede ser necesario `python3-tk`). No se necesitan paquetes de terceros.
 
 ```bash
-python main.py
+python interfaz.py
 python -m unittest discover -s tests -v
+python main.py
 ```
 
-Las pruebas verifican asignación correcta, conflictos de docente, rechazo de horarios ya asignados, inyección de estrategias, herencia, polimorfismo, encapsulamiento, fábrica y fachada.
+GitHub Actions ejecuta la comprobación de sintaxis, las pruebas unitarias y `main.py` en cada push y Pull Request a `main`. Las pruebas cubren el modelo, las políticas, los servicios, las reservas, el contexto académico, las tutorías, la integridad de relaciones y la persistencia.
 
 ## Guía de sustentación
 
-Durante la demostración, ejecutar `main.py` y explicar:
-1. Las entidades del dominio y sus relaciones.
-2. La herencia de `Estudiante` y `Profesor` desde `Persona`.
-3. El intercambio de políticas de validación mediante Strategy e inyección de dependencias.
-4. Los patrones Factory, Facade y Strategy.
-5. El caso en que el sistema rechaza dos clases del mismo profesor que se cruzan.
+Durante la demostración, ejecutar `main.py` y explicar los modelos, sus relaciones, el uso de propiedades, la herencia y el polimorfismo, las políticas inyectadas y los patrones Factory, Facade y Strategy. Después, realizar el flujo de preparación, generación y consulta en `interfaz.py`.
 
 ## Informe y sustentación
 

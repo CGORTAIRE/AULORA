@@ -22,7 +22,7 @@ class TestGeneracionParaleloConArrastres(unittest.TestCase):
 
         arrastre_lunes = Materia(1, "A1", "Arrastre lunes", 2, 1)
         arrastre_martes = Materia(2, "A2", "Arrastre martes", 2, 1)
-        materia_actual = Materia(3, "ACT", "Materia actual", 3, 2, horas_semanales=1)
+        materia_actual = Materia(3, "ACT", "Materia actual", 3, 2, horas_semanales=2)
         for materia in (arrastre_lunes, arrastre_martes, materia_actual):
             carrera.agregar_materia(materia)
         arrastre_lunes.asignar_profesor(docente_arrastre_1)
@@ -31,8 +31,8 @@ class TestGeneracionParaleloConArrastres(unittest.TestCase):
 
         aula_arrastre = Aula(1, "A1", "Aula de arrastres", 30, "Teoría")
         aula_grupo = Aula(2, "A2", "Aula del paralelo", 30, "Teoría")
-        lunes = Horario(1, "Lunes", "08:00", "09:00")
-        martes = Horario(2, "Martes", "08:00", "09:00")
+        lunes = Horario(1, "Lunes", "07:00", "09:00")
+        martes = Horario(2, "Martes", "07:00", "09:00")
         self.assertTrue(sistema.asignar_horario(lunes, arrastre_lunes, docente_arrastre_1, aula_arrastre))
         self.assertTrue(sistema.asignar_horario(martes, arrastre_martes, docente_arrastre_2, aula_arrastre))
 
@@ -50,8 +50,8 @@ class TestGeneracionParaleloConArrastres(unittest.TestCase):
             [materia_actual]
         )
         resultado = sistema.generar_horario_grupo(grupo, [
-            Horario(3, "Lunes", "08:00", "09:00"),
-            Horario(4, "Martes", "08:00", "09:00"),
+            Horario(3, "Lunes", "07:00", "09:00"),
+            Horario(4, "Martes", "07:00", "09:00"),
         ], [aula_grupo])
 
         self.assertEqual(len(resultado["asignados"]), 1)
