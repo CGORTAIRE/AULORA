@@ -60,6 +60,55 @@ class TestGeneracionParaleloConArrastres(unittest.TestCase):
             for materia in (regular_a, regular_b) for h in materia.horarios
         ))
 
+    def test_matricula_materias_regulares_ya_programadas_en_horario_individual(self):
+        sistema = SistemaAulora()
+        carrera = Carrera(20, "TI3", "Tecnologías", "Facultad")
+        docente_arrastre = Profesor(20, "020", "Docente", "Arrastre")
+        docente_regular = Profesor(21, "021", "Docente", "Regular")
+        disponibilidad_completa(docente_arrastre)
+        disponibilidad_completa(docente_regular)
+
+        arrastre = Materia(20, "PREV-2", "Programación previa", 2, 1, horas_semanales=2)
+        regular_libre = Materia(21, "REG-201", "Matemáticas Discretas", 3, 2, horas_semanales=2)
+        regular_choque = Materia(22, "REG-202", "Sistemas Operativos", 3, 2, horas_semanales=2)
+        for materia in (arrastre, regular_libre, regular_choque):
+            carrera.agregar_materia(materia)
+        arrastre.asignar_profesor(docente_arrastre)
+        regular_libre.asignar_profesor(docente_regular)
+        regular_choque.asignar_profesor(docente_regular)
+
+        aula = Aula(20, "LAB-20", "Laboratorio", 40, "Teoría")
+        clase_arrastre = Horario(20, "Miércoles", "07:00", "09:00")
+        clase_regular_libre = Horario(21, "Lunes", "09:00", "11:00")
+        clase_regular_choque = Horario(22, "Miércoles", "07:00", "09:00")
+        self.assertTrue(sistema.asignar_horario(
+            clase_arrastre, arrastre, docente_arrastre, aula
+        ))
+        self.assertTrue(sistema.asignar_horario(
+            clase_regular_libre, regular_libre, docente_regular, aula
+        ))
+        # La segunda clase se preconfigura en otra franja libre de docente/aula,
+        # pero coincide con el arrastre del estudiante.
+        docente_choque = Profesor(22, "022", "Docente", "Choque")
+        disponibilidad_completa(docente_choque)
+        regular_choque.asignar_profesor(docente_choque)
+        self.assertTrue(sistema.asignar_horario(
+            clase_regular_choque, regular_choque, docente_choque, aula
+        ))
+
+        alumno = Estudiante(20, "0200", "Paul", "Zambrano", 2)
+        alumno.asignar_carrera(carrera)
+        alumno.registrar_resultado_academico(arrastre, "Reprobada", 5.0)
+        alumno.asignar_materia_arrastre(arrastre)
+        grupo = GrupoAcademico(carrera, 2, "A", [alumno], [regular_libre, regular_choque])
+
+        resultado = sistema.generar_horario_grupo(grupo, [], [aula])
+
+        self.assertIn(regular_libre, alumno.materias)
+        self.assertNotIn(regular_choque, alumno.materias)
+        self.assertTrue(any(m is regular_choque for m, _ in resultado["pendientes"]))
+        self.assertEqual(len(alumno.consultar_horario()), 2)
+
     def test_un_arrastre_no_bloquea_a_todo_el_paralelo(self):
         sistema = SistemaAulora()
         carrera = Carrera(1, "TI", "Tecnologías", "Facultad")
