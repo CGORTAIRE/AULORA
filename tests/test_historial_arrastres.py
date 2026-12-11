@@ -7,14 +7,14 @@ from servicios import SistemaAulora
 class TestHistorialArrastres(unittest.TestCase):
     def setUp(self):
         self.carrera = Carrera(1, "TI", "Tecnologías", "Facultad")
-        self.materia = Materia(1, "POO", "Programación", 3, 1, horas_semanales=1)
+        self.materia = Materia(1, "POO", "Programación", 3, 1, horas_semanales=2)
         self.carrera.agregar_materia(self.materia)
         self.alumno = Estudiante(2, "002", "Mateo", "Ponce", 2)
         self.alumno.asignar_carrera(self.carrera)
         self.profesor = Profesor(1, "001", "Ana", "Vera")
         self.profesor.agregar_disponibilidad("Lunes", "07:00", "12:00")
         self.aula = Aula(1, "A1", "Aula 1", 30, "Teoría")
-        self.horario = Horario(1, "Lunes", "08:00", "09:00")
+        self.horario = Horario(1, "Lunes", "07:00", "09:00")
         self.assertTrue(SistemaAulora().asignar_horario(
             self.horario, self.materia, self.profesor, self.aula
         ))
