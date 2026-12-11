@@ -1108,7 +1108,10 @@ class AuloraApp(tk.Tk):
         try:
             nivel = int(self.cmb_nivel_est.get().split("°")[0])
             paralelo = self.cmb_paralelo_est.get().split(" · ")[0]
-            g = self.sistema.confirmar_semestre(e, c, nivel, paralelo, self.grupos, self.reservas)
+            g = self.sistema.confirmar_semestre(
+                e, c, nivel, paralelo, self.grupos, self.reservas,
+                diferir_matricula=True
+            )
         except ValueError as error:
             messagebox.showwarning("Confirmar semestre", str(error))
             return
@@ -1389,7 +1392,10 @@ class AuloraApp(tk.Tk):
 
         try:
             if regular.nivel is None:
-                self.sistema.confirmar_semestre(regular, carrera, 1, "A", self.grupos, self.reservas)
+                self.sistema.confirmar_semestre(
+                    regular, carrera, 1, "A", self.grupos, self.reservas,
+                    diferir_matricula=True
+                )
             elif regular.nivel != 1 or regular.carrera is not carrera:
                 return f"{regular.nombre} ya tiene otro semestre confirmado; no se modificó."
 
@@ -1420,7 +1426,10 @@ class AuloraApp(tk.Tk):
                     return "No se pudo matricular al estudiante regular en la materia común."
 
             if repetidor.nivel is None:
-                self.sistema.confirmar_semestre(repetidor, carrera, 2, "A", self.grupos, self.reservas)
+                self.sistema.confirmar_semestre(
+                    repetidor, carrera, 2, "A", self.grupos, self.reservas,
+                    diferir_matricula=True
+                )
             elif repetidor.nivel != 2 or repetidor.carrera is not carrera:
                 return f"{repetidor.nombre} ya tiene otro semestre confirmado; no se modificó."
 
