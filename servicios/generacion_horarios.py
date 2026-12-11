@@ -79,7 +79,7 @@ class ServicioGeneracionHorarios:
 
             compatibles = []
             for estudiante in faltantes:
-                motivo = estudiante.motivo_rechazo(materia)
+                motivo = estudiante.motivo_rechazo(materia, validar_cupo=False)
                 if motivo is None and any(not franja_valida(h, estudiante.jornada) for h in materia.horarios):
                     motivo = "Las clases existentes no corresponden a su jornada"
                 if motivo:
@@ -119,7 +119,7 @@ class ServicioGeneracionHorarios:
                 if estudiante is not primer_matriculado
             ]
             for estudiante in por_matricular:
-                if any(not franja_valida(h, estudiante.jornada) for h in materia.horarios) or not estudiante.asignar_materia(materia):
+                if any(not franja_valida(h, estudiante.jornada) for h in materia.horarios) or not estudiante.asignar_materia(materia, validar_cupo=False):
                     pendientes.append((
                         materia,
                         f"{estudiante.nombre} {estudiante.apellido}: no se pudo completar la matrícula"
@@ -163,7 +163,7 @@ class ServicioGeneracionHorarios:
             for estudiante in grupo.estudiantes:
                 if materia in estudiante.materias:
                     continue
-                motivo = estudiante.motivo_rechazo(materia)
+                motivo = estudiante.motivo_rechazo(materia, validar_cupo=False)
                 if motivo is None and any(
                     not franja_valida(h, estudiante.jornada)
                     for h in materia.horarios
@@ -172,7 +172,7 @@ class ServicioGeneracionHorarios:
                         f"Las clases de {materia.nombre} no corresponden "
                         f"a la jornada {estudiante.jornada}"
                     )
-                if motivo is None and not estudiante.asignar_materia(materia):
+                if motivo is None and not estudiante.asignar_materia(materia, validar_cupo=False):
                     motivo = estudiante.motivo_rechazo(materia) or (
                         "No se pudo completar la matrícula individual"
                     )
