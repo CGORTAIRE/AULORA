@@ -162,8 +162,28 @@ class AuloraApp(tk.Tk):
             font=("Segoe UI", 8, "bold")
         ).pack(anchor="w", padx=24, pady=(0, 24))
 
-        self.contenido = tk.Frame(principal, bg="#f4f7fb")
-        self.contenido.pack(side="right", fill="both", expand=True)
+        area_trabajo = tk.Frame(principal, bg="#eef2f7")
+        area_trabajo.pack(side="right", fill="both", expand=True)
+
+        barra_superior = tk.Frame(area_trabajo, bg="white", height=66,
+                                  highlightbackground="#e1e7ef", highlightthickness=1)
+        barra_superior.pack(fill="x")
+        barra_superior.pack_propagate(False)
+        tk.Label(
+            barra_superior, text="PLATAFORMA ACADÉMICA",
+            bg="white", fg="#17365d", font=("Segoe UI", 10, "bold")
+        ).pack(side="left", padx=26)
+        tk.Label(
+            barra_superior, text="Gestión de grupos · Docentes · Horarios",
+            bg="white", fg="#7b8798", font=("Segoe UI", 9)
+        ).pack(side="left", padx=12)
+        tk.Label(
+            barra_superior, text="ULEAM  /  AULORA",
+            bg="white", fg="#53657d", font=("Segoe UI", 9, "bold")
+        ).pack(side="right", padx=26)
+
+        self.contenido = tk.Frame(area_trabajo, bg="#eef2f7")
+        self.contenido.pack(fill="both", expand=True, padx=14, pady=14)
 
         self.paginas = {}
         self.vistas = {}
@@ -234,14 +254,16 @@ class AuloraApp(tk.Tk):
         ).pack(anchor="w", padx=25, pady=(0, 16))
 
     def _crear_inicio(self):
-        """Panel principal desplazable con accesos directos a cada flujo."""
+        """Dashboard principal con indicadores, accesos y flujo académico."""
         pagina = self.paginas["Inicio"]
-        canvas = tk.Canvas(pagina, bg="#f4f7fb", highlightthickness=0, borderwidth=0)
+        pagina.configure(bg="#eef2f7")
+
+        canvas = tk.Canvas(pagina, bg="#eef2f7", highlightthickness=0, borderwidth=0)
         barra = ttk.Scrollbar(pagina, orient="vertical", command=canvas.yview)
         canvas.configure(yscrollcommand=barra.set)
         barra.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
-        frame = tk.Frame(canvas, bg="#f4f7fb")
+        frame = tk.Frame(canvas, bg="#eef2f7")
         ventana_canvas = canvas.create_window((0, 0), window=frame, anchor="nw")
 
         def ajustar_region(_evento=None):
@@ -257,101 +279,152 @@ class AuloraApp(tk.Tk):
         canvas.bind("<Configure>", ajustar_ancho)
         canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", rueda))
         canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
-        self._encabezado_pagina(
-            frame, "Bienvenido a AULORA",
-            "Sistema para registrar información académica y organizar horarios."
-        )
 
-        guia = tk.Frame(frame, bg="white", highlightbackground="#dce4ee",
-                        highlightthickness=1, padx=22, pady=18)
-        guia.pack(fill="x", padx=24, pady=(8, 14))
+        encabezado = tk.Frame(frame, bg="#eef2f7")
+        encabezado.pack(fill="x", padx=22, pady=(16, 18))
         tk.Label(
-            guia, text="¿CÓMO EMPEZAR?", bg="white", fg="#15345b",
-            font=("Segoe UI", 14, "bold")
-        ).pack(anchor="w", pady=(0, 8))
+            encabezado, text="Panel de control",
+            bg="#eef2f7", fg="#142b4a", font=("Segoe UI", 24, "bold")
+        ).pack(anchor="w")
         tk.Label(
-            guia,
-            text=("Sigue estos pasos en orden. Primero registra la información "
-                  "de la universidad y después genera los horarios."),
-            bg="white", fg="#475467", font=("Segoe UI", 10),
-            wraplength=760, justify="left"
-        ).pack(anchor="w", pady=(0, 12))
+            encabezado,
+            text="Administra la información académica y construye horarios por semestre y paralelo.",
+            bg="#eef2f7", fg="#68778b", font=("Segoe UI", 10)
+        ).pack(anchor="w", pady=(4, 0))
 
-        accesos = tk.Frame(frame, bg="#f4f7fb")
-        accesos.pack(fill="x", padx=24, pady=(0, 12))
-        tk.Button(accesos, text="Ir a registros", command=lambda: self._mostrar_pagina("Registros"),
-                  bg="#e8eef6", fg="#15345b", relief="flat", padx=12, pady=7,
-                  cursor="hand2").pack(side="left", padx=(0, 7))
-        tk.Button(accesos, text="Preparar asignaciones", command=lambda: self._ir_a_asignaciones(0),
-                  bg="#e8eef6", fg="#15345b", relief="flat", padx=12, pady=7,
-                  cursor="hand2").pack(side="left", padx=7)
-        tk.Button(accesos, text="Generar horarios", command=lambda: self._ir_a_asignaciones(1),
-                  bg="#e8eef6", fg="#15345b", relief="flat", padx=12, pady=7,
-                  cursor="hand2").pack(side="left", padx=7)
-        tk.Button(accesos, text="Consultar horarios", command=lambda: self._ir_a_asignaciones(2),
-                  bg="#e8eef6", fg="#15345b", relief="flat", padx=12, pady=7,
-                  cursor="hand2").pack(side="left", padx=7)
-        tk.Button(accesos, text="Historial", command=lambda: self._mostrar_pagina("Historial"),
-                  bg="#e8eef6", fg="#15345b", relief="flat", padx=12, pady=7,
-                  cursor="hand2").pack(side="left", padx=7)
-
-        pasos = [
-            ("1. Registrar información", "Crea carreras, materias, docentes, aulas y estudiantes.", "Registros", None),
-            ("2. Preparar asignaciones", "Relaciona materias, docentes y disponibilidad; inscribe estudiantes y registra materias de arrastre.", "Asignaciones", 0),
-            ("3. Generar o consultar horarios", "Genera y consulta horarios por semestre y paralelo; revisa aparte los horarios de docentes.", "Asignaciones", 1),
-        ]
-        for titulo, descripcion, destino, pestaña in pasos:
-            fila = tk.Frame(guia, bg="#f4f7fb", padx=12, pady=9)
-            fila.pack(fill="x", pady=4)
-            texto = tk.Frame(fila, bg="#f4f7fb")
-            texto.pack(side="left", fill="x", expand=True)
-            tk.Label(texto, text=titulo, bg="#f4f7fb", fg="#15345b",
-                     font=("Segoe UI", 10, "bold")).pack(anchor="w")
-            tk.Label(texto, text=descripcion, bg="#f4f7fb", fg="#667085",
-                     font=("Segoe UI", 9)).pack(anchor="w")
-            tk.Button(
-                fila, text="Abrir", command=lambda n=destino, p=pestaña: self._ir_a_asignaciones(p) if p is not None else self._mostrar_pagina(n),
-                bg="#1f5b91", fg="white", activebackground="#17466f",
-                activeforeground="white", relief="flat", padx=15, pady=6,
-                cursor="hand2"
-            ).pack(side="right", padx=6)
-
+        hero = tk.Frame(frame, bg="#17365d", padx=24, pady=22)
+        hero.pack(fill="x", padx=22, pady=(0, 16))
+        hero_texto = tk.Frame(hero, bg="#17365d")
+        hero_texto.pack(side="left", fill="x", expand=True)
         tk.Label(
-            frame, text="¿Solo quieres probar el sistema?",
-            bg="#f4f7fb", fg="#15345b", font=("Segoe UI", 11, "bold")
-        ).pack(anchor="w", padx=26, pady=(4, 2))
+            hero_texto, text="ORGANIZACIÓN ACADÉMICA",
+            bg="#17365d", fg="#a9c7e8", font=("Segoe UI", 8, "bold")
+        ).pack(anchor="w")
         tk.Label(
-            frame,
-            text="Carga información ficticia de ejemplo. Esto reemplaza los datos actuales guardados.",
-            bg="#f4f7fb", fg="#667085", font=("Segoe UI", 9)
-        ).pack(anchor="w", padx=26)
+            hero_texto, text="Tu universidad, organizada.",
+            bg="#17365d", fg="white", font=("Segoe UI", 19, "bold")
+        ).pack(anchor="w", pady=(5, 3))
+        tk.Label(
+            hero_texto,
+            text="Prepara docentes y materias, genera horarios sin cruces y consulta cada paralelo.",
+            bg="#17365d", fg="#d9e5f2", font=("Segoe UI", 9),
+            wraplength=620, justify="left"
+        ).pack(anchor="w")
         tk.Button(
-            frame, text="Cargar datos de demostración",
-            command=self._cargar_datos_demo, bg="#e8eef6", fg="#15345b",
-            activebackground="#d8e3f0", relief="flat", padx=14, pady=9,
+            hero, text="ABRIR ASIGNACIONES  →",
+            command=lambda: self._ir_a_asignaciones(0),
+            bg="#ffffff", fg="#17365d", activebackground="#e5edf6",
+            relief="flat", bd=0, padx=16, pady=11,
             font=("Segoe UI", 9, "bold"), cursor="hand2"
-        ).pack(anchor="w", padx=24, pady=8)
+        ).pack(side="right", padx=(14, 0), pady=10)
 
-        indicadores = tk.Frame(frame, bg="#f4f7fb")
-        indicadores.pack(fill="x", padx=20, pady=(5, 0))
+        tk.Label(
+            frame, text="RESUMEN DEL SISTEMA",
+            bg="#eef2f7", fg="#53657d", font=("Segoe UI", 9, "bold")
+        ).pack(anchor="w", padx=24, pady=(2, 8))
+
+        indicadores = tk.Frame(frame, bg="#eef2f7")
+        indicadores.pack(fill="x", padx=18)
         self.indicadores = {}
-        for indice, (clave, titulo) in enumerate((
-            ("estudiantes", "Estudiantes"), ("profesores", "Profesores"),
-            ("materias", "Materias"), ("aulas", "Aulas"),
-            ("horarios_libres", "Horarios libres"),
-            ("horarios_asignados", "Horarios asignados")
-        )):
-            tarjeta = tk.Frame(indicadores, bg="white", highlightbackground="#dce4ee",
-                              highlightthickness=1, padx=12, pady=8)
+        metricas = (
+            ("estudiantes", "Estudiantes", "#2864a5"),
+            ("profesores", "Docentes", "#26836a"),
+            ("materias", "Materias", "#7954a6"),
+            ("aulas", "Aulas", "#b7791f"),
+            ("horarios_libres", "Franjas libres", "#64748b"),
+            ("horarios_asignados", "Clases asignadas", "#0f766e"),
+        )
+        for indice, (clave, titulo, acento) in enumerate(metricas):
+            tarjeta = tk.Frame(
+                indicadores, bg="white", padx=15, pady=13,
+                highlightbackground="#dce3ec", highlightthickness=1
+            )
             tarjeta.grid(row=indice // 3, column=indice % 3, sticky="nsew",
-                         padx=5, pady=4)
+                         padx=5, pady=5)
             indicadores.columnconfigure(indice % 3, weight=1)
-            tk.Label(tarjeta, text=titulo, bg="white", fg="#667085",
-                     font=("Segoe UI", 8)).pack(anchor="w")
-            valor = tk.Label(tarjeta, text="0", bg="white", fg="#15345b",
-                             font=("Segoe UI", 18, "bold"))
+            tk.Frame(tarjeta, bg=acento, width=4).pack(side="left", fill="y", padx=(0, 12))
+            datos = tk.Frame(tarjeta, bg="white")
+            datos.pack(side="left", fill="x", expand=True)
+            tk.Label(
+                datos, text=titulo.upper(), bg="white", fg="#8290a3",
+                font=("Segoe UI", 8, "bold")
+            ).pack(anchor="w")
+            valor = tk.Label(
+                datos, text="0", bg="white", fg="#142b4a",
+                font=("Segoe UI", 22, "bold")
+            )
             valor.pack(anchor="w", pady=(2, 0))
             self.indicadores[clave] = valor
+
+        seccion = tk.Frame(frame, bg="#eef2f7")
+        seccion.pack(fill="x", padx=22, pady=(22, 8))
+        tk.Label(
+            seccion, text="ACCESOS PRINCIPALES",
+            bg="#eef2f7", fg="#53657d", font=("Segoe UI", 9, "bold")
+        ).pack(anchor="w")
+
+        accesos = tk.Frame(frame, bg="#eef2f7")
+        accesos.pack(fill="x", padx=18)
+        opciones = (
+            ("01", "Registros", "Carreras, materias, docentes, aulas y estudiantes.",
+             lambda: self._mostrar_pagina("Registros"), "#eaf1fb", "#245b91"),
+            ("02", "Preparar", "Vincula materias con docentes y registra disponibilidad.",
+             lambda: self._ir_a_asignaciones(0), "#eaf6f1", "#247451"),
+            ("03", "Generar", "Construye horarios comunes por semestre y paralelo.",
+             lambda: self._ir_a_asignaciones(1), "#f2edfa", "#70509b"),
+            ("04", "Consultar", "Visualiza la semana completa de cada paralelo.",
+             lambda: self._ir_a_asignaciones(2), "#fff4e8", "#a66519"),
+        )
+        for indice, (numero, titulo, descripcion, accion, fondo, color) in enumerate(opciones):
+            tarjeta = tk.Frame(
+                accesos, bg="white", padx=16, pady=15,
+                highlightbackground="#dce3ec", highlightthickness=1
+            )
+            tarjeta.grid(row=indice // 2, column=indice % 2, sticky="nsew",
+                         padx=5, pady=5)
+            accesos.columnconfigure(indice % 2, weight=1)
+            tk.Label(
+                tarjeta, text=numero, bg=fondo, fg=color,
+                font=("Segoe UI", 10, "bold"), padx=9, pady=5
+            ).pack(anchor="w")
+            tk.Label(
+                tarjeta, text=titulo, bg="white", fg="#1d3553",
+                font=("Segoe UI", 13, "bold")
+            ).pack(anchor="w", pady=(10, 3))
+            tk.Label(
+                tarjeta, text=descripcion, bg="white", fg="#748196",
+                font=("Segoe UI", 9), wraplength=340, justify="left"
+            ).pack(anchor="w")
+            tk.Button(
+                tarjeta, text="Abrir módulo  →", command=accion,
+                bg="#f0f4f8", fg="#23486e", activebackground="#e2eaf3",
+                relief="flat", bd=0, padx=12, pady=7,
+                font=("Segoe UI", 9, "bold"), cursor="hand2"
+            ).pack(anchor="w", pady=(12, 0))
+
+        demo = tk.Frame(
+            frame, bg="white", padx=18, pady=13,
+            highlightbackground="#dce3ec", highlightthickness=1
+        )
+        demo.pack(fill="x", padx=22, pady=(16, 20))
+        demo_texto = tk.Frame(demo, bg="white")
+        demo_texto.pack(side="left", fill="x", expand=True)
+        tk.Label(
+            demo_texto, text="¿Quieres probar AULORA?",
+            bg="white", fg="#1d3553", font=("Segoe UI", 11, "bold")
+        ).pack(anchor="w")
+        tk.Label(
+            demo_texto,
+            text="Carga una malla y datos ficticios para comprobar el generador. Reemplaza los datos actuales.",
+            bg="white", fg="#748196", font=("Segoe UI", 9)
+        ).pack(anchor="w", pady=(3, 0))
+        tk.Button(
+            demo, text="CARGAR DEMOSTRACIÓN",
+            command=self._cargar_datos_demo,
+            bg="#eaf1fb", fg="#245b91", activebackground="#dce7f3",
+            relief="flat", padx=14, pady=9,
+            font=("Segoe UI", 8, "bold"), cursor="hand2"
+        ).pack(side="right", padx=(12, 0))
 
     def _crear_registros(self):
         """Agrupa los seis mantenimientos en tres categorías fáciles de identificar."""
