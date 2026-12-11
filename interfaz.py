@@ -2362,13 +2362,19 @@ class AuloraApp(tk.Tk):
             messagebox.showwarning("Falta grupo", "Selecciona semestre y paralelo.")
             return
 
-        resultado = self.sistema.generar_desde_reservas(grupo, self.reservas, self.horarios, self.aulas)
+        # Generación automática integral: programa todas las materias del grupo
+        # desde las franjas disponibles, respetando la agenda individual previa
+        # (incluidos los arrastres) de cada estudiante.
+        resultado = self.sistema.generar_horario_grupo(
+            grupo, self.horarios, self.aulas
+        )
         for materia, horario, aula in resultado["asignados"]:
             self._registrar_cambio(
-                "Generación por paralelo", "Horario",
+                "Generación automática por paralelo", "Horario",
                 f"{grupo.nombre} | {materia.nombre} | {horario} | {aula.nombre}",
-                SistemaAulora, "generar_desde_reservas",
-                f"Horario grupal para {len(grupo.estudiantes)} estudiantes"
+                SistemaAulora, "generar_horario_grupo",
+                f"Horario grupal para {len(grupo.estudiantes)} estudiantes; "
+                "se consideraron materias regulares y conflictos individuales de arrastre."
             )
         self._sincronizar_horarios()
         self._guardar()
@@ -2384,6 +2390,9 @@ class AuloraApp(tk.Tk):
             f"- {materia.nombre if materia else 'Grupo'}: {motivo}"
             for materia, motivo in resultado["pendientes"]
         )
+        materias_del_grupo = len(grupo.materias)
+        materias_con_clase = len({materia.codigo for materia, _, _ in resultado["asignados"]})
+        estudiantes_con_arrastre = sum(bool(e.materias_arrastre) for e in grupo.estudiantes)
         aulas = sorted({
             f"{franja.aula.codigo} - {franja.aula.nombre}"
             for _, franja, _ in resultado["asignados"] if franja.aula
@@ -2396,6 +2405,9 @@ class AuloraApp(tk.Tk):
             f"Grupo: {grupo.nombre}\n"
             f"Jornada: {grupo.jornada}\n"
             f"Estudiantes: {len(grupo.estudiantes)}\n"
+            f"Materias del paralelo: {materias_del_grupo}\n"
+            f"Materias con horario: {materias_con_clase}\n"
+            f"Estudiantes con arrastre: {estudiantes_con_arrastre}\n"
             f"Franjas asignadas: {len(resultado['asignados'])}\n"
             f"Materias pendientes: {len(resultado['pendientes'])}"
         )
@@ -2424,7 +2436,7 @@ class AuloraApp(tk.Tk):
         total_pendientes = 0
         resumen = []
         for grupo in sorted(self.grupos, key=lambda g: (g.nivel, g.paralelo)):
-            resultado = self.sistema.generar_desde_reservas(grupo, self.reservas, self.horarios, self.aulas)
+            resultado = self.sistema.generar_horario_grupo(grupo, self.horarios, self.aulas)
             # Sincroniza inmediatamente para que el siguiente paralelo reciba
             # identificadores nuevos y vea las reservas compartidas.
             self._sincronizar_horarios()
@@ -2439,7 +2451,7 @@ class AuloraApp(tk.Tk):
             if asignados:
                 self._registrar_cambio(
                     "Generación integral", "Grupo académico",
-                    grupo.nombre, SistemaAulora, "generar_desde_reservas",
+                    grupo.nombre, SistemaAulora, "generar_horario_grupo",
                     f"{asignados} clases asignadas; {pendientes} pendientes"
                 )
 
