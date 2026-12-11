@@ -68,15 +68,35 @@ class AuloraApp(tk.Tk):
         self._refrescar_todo()
 
     def _estilos(self):
+        """Tema visual uniforme: tipografía, tablas, campos y pestañas."""
         style = ttk.Style(self)
         style.theme_use("clam")
-        style.configure("TFrame", background="#f3f6fb")
-        style.configure("TLabel", background="#f3f6fb", foreground="#1d2939", font=("Segoe UI", 10))
-        style.configure("Title.TLabel", font=("Segoe UI", 22, "bold"), foreground="#12315b")
+        style.configure("TFrame", background="#f4f7fb")
+        style.configure("TLabel", background="#f4f7fb", foreground="#26364a",
+                        font=("Segoe UI", 10))
+        style.configure("Title.TLabel", font=("Segoe UI", 23, "bold"),
+                        foreground="#142b4a")
         style.configure("Sub.TLabel", font=("Segoe UI", 10), foreground="#667085")
-        style.configure("TButton", font=("Segoe UI", 9, "bold"), padding=7)
-        style.configure("Treeview", rowheight=27, font=("Segoe UI", 9))
-        style.configure("Treeview.Heading", font=("Segoe UI", 9, "bold"))
+        style.configure("TButton", font=("Segoe UI", 9, "bold"),
+                        padding=(12, 8), background="#e8eef6",
+                        foreground="#15345b", borderwidth=0)
+        style.map("TButton", background=[("active", "#d9e5f2")])
+        style.configure("Treeview", rowheight=34, font=("Segoe UI", 9),
+                        background="white", fieldbackground="white",
+                        foreground="#26364a", borderwidth=0)
+        style.configure("Treeview.Heading", font=("Segoe UI", 9, "bold"),
+                        background="#e9eff6", foreground="#15345b",
+                        padding=(8, 10), relief="flat")
+        style.map("Treeview", background=[("selected", "#d8e8f8")],
+                  foreground=[("selected", "#15345b")])
+        style.configure("TNotebook", background="#f4f7fb", borderwidth=0)
+        style.configure("TNotebook.Tab", padding=(16, 10),
+                        font=("Segoe UI", 9, "bold"))
+        style.map("TNotebook.Tab",
+                  background=[("selected", "white"), ("!selected", "#e8eef6")],
+                  foreground=[("selected", "#15345b"), ("!selected", "#667085")])
+        style.configure("TEntry", padding=7, fieldbackground="white")
+        style.configure("TCombobox", padding=7, fieldbackground="white")
 
     def _cargar(self):
         if DATA.exists():
@@ -153,15 +173,23 @@ class AuloraApp(tk.Tk):
             pagina = tk.Frame(self.contenido, bg="#f4f7fb")
             self.paginas[nombre] = pagina
 
+        self.botones_menu = {}
+        iconos = {"Inicio": "⌂", "Registros": "▦",
+                  "Asignaciones": "▤", "Historial": "◷"}
+        tk.Label(lateral, text="ESPACIO DE TRABAJO", bg="#142b4a",
+                 fg="#829bb8", font=("Segoe UI", 8, "bold")
+                 ).pack(anchor="w", padx=20, pady=(18, 8))
         for nombre in menu_principal:
-            tk.Button(
-                lateral, text=("⌂  " if nombre == "Inicio" else "   ") + nombre,
+            boton = tk.Button(
+                lateral, text=f"  {iconos.get(nombre, '•')}    {nombre}",
                 command=lambda n=nombre: self._mostrar_pagina(n),
                 anchor="w", relief="flat", bd=0,
-                bg="#142b4a", fg="white", activebackground="#24466e",
-                activeforeground="white", font=("Segoe UI", 10),
-                padx=20, pady=11, cursor="hand2"
-            ).pack(fill="x", padx=8, pady=1)
+                bg="#142b4a", fg="#dce7f4", activebackground="#24466e",
+                activeforeground="white", font=("Segoe UI", 10, "bold"),
+                padx=14, pady=13, cursor="hand2"
+            )
+            boton.pack(fill="x", padx=10, pady=3)
+            self.botones_menu[nombre] = boton
 
         pie = tk.Label(
             lateral, text="ULEAM · AULORA", bg="#142b4a", fg="#a9bfd9",
@@ -181,6 +209,12 @@ class AuloraApp(tk.Tk):
         for pagina in self.paginas.values():
             pagina.pack_forget()
         self.paginas[nombre].pack(fill="both", expand=True)
+        for clave, boton in getattr(self, "botones_menu", {}).items():
+            activo = clave == nombre
+            boton.configure(
+                bg="#24466e" if activo else "#142b4a",
+                fg="white" if activo else "#dce7f4"
+            )
 
     def _ir_a_asignaciones(self, indice=0):
         """Abre Asignaciones directamente en la etapa solicitada."""
