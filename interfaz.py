@@ -464,6 +464,11 @@ class AuloraApp(tk.Tk):
                 acciones, text="Asignar carrera", command=self._inscribir_carrera,
                 relief="flat", padx=14, pady=8, cursor="hand2"
             ).pack(side="left", padx=4)
+            tk.Button(
+                acciones, text="Matricular arrastre", command=self._abrir_matricula_arrastre,
+                bg="#A66B18", fg="white", activebackground="#875512",
+                activeforeground="white", relief="flat", padx=14, pady=8, cursor="hand2"
+            ).pack(side="left", padx=4)
         if nombre == "Horarios":
             tk.Button(
                 acciones, text="Liberar franja",
@@ -1071,16 +1076,20 @@ class AuloraApp(tk.Tk):
         self.relaciones_info.pack(anchor="w", padx=24, pady=(2, 8))
 
     @staticmethod
-    def _etiqueta_estudiante_consulta(e):
-        repetidas = len(e.materias_arrastre)
-        marca = f" · {repetidas} REPETIDA(S)" if repetidas else ""
-        contexto = f"{e.nivel}° {e.paralelo}" if e.nivel is not None else "Sin semestre"
-        return f"{e.cedula} - {e.nombre} {e.apellido} · {contexto}{marca}"
+    def _resumen_arrastres(e):
+        niveles = sorted({m.nivel for m in e.materias_arrastre})
+        return " · Arrastre: " + ", ".join(f"{n}°" for n in niveles) if niveles else ""
 
-    @staticmethod
-    def _etiqueta_estudiante(e):
+    @classmethod
+    def _etiqueta_estudiante_consulta(cls, e):
         contexto = f"{e.nivel}° {e.paralelo}" if e.nivel is not None else "Sin semestre"
-        return f"{e.cedula} - {e.nombre} {e.apellido} · {contexto}"
+        cantidad = f" · {len(e.materias_arrastre)} REPETIDA(S)" if e.materias_arrastre else ""
+        return f"{e.cedula} - {e.nombre} {e.apellido} · {contexto}{cantidad}{cls._resumen_arrastres(e)}"
+
+    @classmethod
+    def _etiqueta_estudiante(cls, e):
+        contexto = f"{e.nivel}° {e.paralelo}" if e.nivel is not None else "Sin semestre"
+        return f"{e.cedula} - {e.nombre} {e.apellido} · {contexto}{cls._resumen_arrastres(e)}"
 
     def _cargar_contexto_estudiante(self, _evento=None):
         e = self._objeto_combo(self.cmb_estudiante_nivel, self.estudiantes, self._etiqueta_estudiante)
@@ -1254,9 +1263,13 @@ class AuloraApp(tk.Tk):
             )
             detalle = lambda h: (
                 f"{h.profesor.nombre} {h.profesor.apellido} · "
-                + ("REPETIDA / ARRASTRE" if h.materia in estudiante.materias_arrastre else "Regular")
+                + (
+                    f"REPETIDA / ARRASTRE · {h.materia.nivel}° semestre"
+                    if h.materia in estudiante.materias_arrastre else "Regular"
+                )
             )
-            jornada = estudiante.jornada
+            # El alumno puede combinar su jornada regular con arrastres de otras jornadas.
+            jornada = None
         elif profesor:
             clases = profesor.horarios_asignados
             encabezado = f"{profesor.nombre} {profesor.apellido}: {len(clases)} clases · {sum(h.duracion_horas for h in clases):g} horas"
@@ -1341,7 +1354,7 @@ class AuloraApp(tk.Tk):
                 + ("REPETIDA / ARRASTRE" if h.materia in estudiante.materias_arrastre else "Regular")
             ),
             mensaje_vacio="Este estudiante todavía no tiene clases asignadas.",
-            jornada=estudiante.jornada
+            jornada=None
         )
 
     def _preparar_demo_repetidores(self, estudiantes_nuevos):
@@ -1788,6 +1801,122 @@ class AuloraApp(tk.Tk):
     @staticmethod
     def _franja(horario):
         return f"{horario.dia_semana} {horario.hora_inicio}-{horario.hora_fin} (#{horario.id_horario})"
+
+    def _abrir_matricula_arrastre(self):
+        """Registra una materia reprobada y la matricula desde cualquier jornada."""
+        estudiante = self._seleccion("Estudiantes")
+        if estudiante is None:
+            return
+        if estudiante.carrera is None or estudiante.nivel is None:
+            messagebox.showwarning(
+                "Falta contexto académico",
+                "Primero asigna la carrera y confirma el semestre y paralelo del estudiante."
+            )
+            return
+
+        # Una opción por copia de materia: permite elegir el paralelo/jornada
+        # real donde se imparte, no solo el registro maestro de la malla.
+        opciones = {}
+        for grupo in self.grupos:
+            if grupo.carrera is not estudiante.carrera or grupo.nivel >= estudiante.nivel:
+                continue
+            for materia in grupo.materias:
+                if not materia.horarios or materia.profesor is None:
+                    continue
+                etiqueta = (
+                    f"{materia.nivel}° semestre · Paralelo {grupo.paralelo} · "
+                    f"{grupo.jornada} · {materia.codigo} - {materia.nombre}"
+                )
+                opciones[etiqueta] = (materia, grupo)
+
+        if not opciones:
+            messagebox.showwarning(
+                "Sin materias disponibles",
+                "No hay materias de semestres anteriores con horario y docente asignados. "
+                "Genera primero el horario del paralelo que imparte la materia."
+            )
+            return
+
+        ventana = tk.Toplevel(self, bg="#151F32")
+        ventana.title("Matricular materia de arrastre")
+        ventana.geometry("700x410")
+        ventana.minsize(590, 360)
+        ventana.transient(self)
+        ventana.grab_set()
+        panel = ttk.Frame(ventana, padding=20)
+        panel.pack(fill="both", expand=True)
+
+        ttk.Label(panel, text="Matrícula de materia pendiente",
+                  font=("Segoe UI", 15, "bold")).pack(anchor="w")
+        ttk.Label(
+            panel,
+            text=(
+                f"Estudiante: {estudiante.nombre} {estudiante.apellido} · "
+                f"Cursa {estudiante.nivel}° semestre, paralelo {estudiante.paralelo}.\n"
+                "Selecciona la materia reprobada y el paralelo/jornada donde se ofrece."
+            ),
+            style="Sub.TLabel", wraplength=620, justify="left"
+        ).pack(anchor="w", pady=(6, 14))
+
+        combo_materia = self._combo(panel, "Materia pendiente · semestre · paralelo · jornada")
+        combo_materia["values"] = list(opciones)
+        combo_materia.current(0)
+
+        ttk.Label(panel, text="Calificación anterior (0 a 10)").pack(anchor="w", pady=(10, 3))
+        entrada_nota = ttk.Entry(panel, width=14)
+        entrada_nota.insert(0, "5.5")
+        entrada_nota.pack(anchor="w")
+
+        info = ttk.Label(
+            panel,
+            text="La materia se marcará como reprobada y se agregará solo al horario individual.",
+            style="Sub.TLabel", wraplength=620
+        )
+        info.pack(anchor="w", pady=(12, 8))
+
+        def guardar():
+            seleccion = opciones.get(combo_materia.get())
+            if seleccion is None:
+                messagebox.showwarning("Falta materia", "Selecciona una materia disponible.", parent=ventana)
+                return
+            materia, grupo_origen = seleccion
+            try:
+                nota = float(entrada_nota.get().strip())
+                if not 0 <= nota <= 10:
+                    raise ValueError("La calificación debe estar entre 0 y 10.")
+                historial = estudiante.historial_academico.get(materia.codigo)
+                if historial and historial.get("resultado") == "Aprobada":
+                    raise ValueError("Esta materia figura como aprobada en el historial.")
+                if materia in estudiante.materias_arrastre:
+                    raise ValueError("El estudiante ya tiene esta materia como arrastre.")
+                if historial is None or historial.get("resultado") != "Reprobada":
+                    estudiante.registrar_resultado_academico(materia, "Reprobada", nota)
+                estudiante.asignar_materia_arrastre(materia)
+            except (ValueError, TypeError) as error:
+                messagebox.showerror("No se pudo matricular", str(error), parent=ventana)
+                return
+
+            detalle = (
+                f"{estudiante.nombre} {estudiante.apellido} · "
+                f"{materia.nombre} ({materia.nivel}° semestre) · "
+                f"impartida en {grupo_origen.paralelo}/{grupo_origen.jornada} · "
+                f"nota anterior {nota:g}/10"
+            )
+            self._registrar_cambio(
+                "Matrícula de arrastre", "Estudiante-Materia",
+                detalle, Estudiante, "asignar_materia_arrastre",
+                "Materia reprobada matriculada en el horario individual; no modifica el horario común del paralelo."
+            )
+            self._refrescar_todo()
+            ventana.destroy()
+            messagebox.showinfo(
+                "Arrastre matriculado",
+                f"{materia.nombre} de {materia.nivel}° semestre se agregó al horario individual de "
+                f"{estudiante.nombre}.\nOrigen: paralelo {grupo_origen.paralelo}, {grupo_origen.jornada}."
+            )
+
+        ttk.Button(panel, text="Registrar reprobación y matricular arrastre",
+                   command=guardar, style="Primary.TButton").pack(anchor="w", pady=(8, 0))
 
     def _inscribir_carrera(self):
         """Asigna una carrera al estudiante seleccionado, sin inscripción masiva."""
