@@ -10,6 +10,56 @@ def disponibilidad_completa(profesor):
 
 
 class TestGeneracionParaleloConArrastres(unittest.TestCase):
+    def test_programa_todas_las_materias_regulares_sin_cruzar_arrastre(self):
+        sistema = SistemaAulora()
+        carrera = Carrera(10, "TI2", "Tecnologías", "Facultad")
+        docente_arrastre = Profesor(10, "010", "Docente", "Arrastre")
+        docente_a = Profesor(11, "011", "Docente", "A")
+        docente_b = Profesor(12, "012", "Docente", "B")
+        for docente in (docente_arrastre, docente_a, docente_b):
+            disponibilidad_completa(docente)
+
+        arrastre = Materia(10, "PREV", "Materia pendiente", 2, 1, horas_semanales=2)
+        regular_a = Materia(11, "ACT-A", "Materia regular A", 3, 2, horas_semanales=2)
+        regular_b = Materia(12, "ACT-B", "Materia regular B", 3, 2, horas_semanales=2)
+        for materia in (arrastre, regular_a, regular_b):
+            carrera.agregar_materia(materia)
+        arrastre.asignar_profesor(docente_arrastre)
+        regular_a.asignar_profesor(docente_a)
+        regular_b.asignar_profesor(docente_b)
+
+        aula = Aula(10, "A-10", "Aula", 35, "Teoría")
+        clase_arrastre = Horario(10, "Lunes", "07:00", "09:00")
+        self.assertTrue(sistema.asignar_horario(
+            clase_arrastre, arrastre, docente_arrastre, aula
+        ))
+
+        alumno = Estudiante(10, "0100", "Paul", "Zambrano", 2)
+        alumno.asignar_carrera(carrera)
+        alumno.registrar_resultado_academico(arrastre, "Reprobada", 5.0)
+        alumno.asignar_materia_arrastre(arrastre)
+        grupo = GrupoAcademico(carrera, 2, "A", [alumno], [regular_a, regular_b])
+
+        franjas = [
+            Horario(i, dia, inicio, fin)
+            for i, (dia, inicio, fin) in enumerate([
+                ("Lunes", "07:00", "09:00"), ("Lunes", "09:00", "11:00"),
+                ("Martes", "07:00", "09:00"), ("Martes", "09:00", "11:00"),
+                ("Miércoles", "07:00", "09:00"), ("Miércoles", "09:00", "11:00"),
+                ("Jueves", "07:00", "09:00"), ("Jueves", "09:00", "11:00"),
+            ], start=20)
+        ]
+        resultado = sistema.generar_horario_grupo(grupo, franjas, [aula])
+
+        self.assertEqual(len(resultado["pendientes"]), 0, resultado["pendientes"])
+        self.assertEqual({m.codigo for m, _, _ in resultado["asignados"]}, {"ACT-A", "ACT-B"})
+        self.assertIn(regular_a, alumno.materias)
+        self.assertIn(regular_b, alumno.materias)
+        self.assertTrue(all(
+            not h.se_solapa_con(clase_arrastre)
+            for materia in (regular_a, regular_b) for h in materia.horarios
+        ))
+
     def test_un_arrastre_no_bloquea_a_todo_el_paralelo(self):
         sistema = SistemaAulora()
         carrera = Carrera(1, "TI", "Tecnologías", "Facultad")
