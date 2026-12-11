@@ -764,7 +764,7 @@ class AuloraApp(tk.Tk):
         ).pack(anchor="w", pady=(7, 0))
 
         docentes = seccion(
-            preparar, "C. Docentes",
+            preparar, "B. Docentes",
             "Selecciona un profesor una sola vez y marca todas las materias que impartirá."
         )
         self.cmb_profesor = self._combo(docentes, "Profesor")
@@ -793,7 +793,7 @@ class AuloraApp(tk.Tk):
         ).pack(anchor="w", pady=(7, 0))
 
         disponibilidad = seccion(
-            preparar, "D. Disponibilidad",
+            preparar, "C. Disponibilidad",
             "Selecciona un profesor una sola vez y marca todas las franjas en las que puede enseñar. "
             "Cada docente puede tener una disponibilidad diferente."
         )
