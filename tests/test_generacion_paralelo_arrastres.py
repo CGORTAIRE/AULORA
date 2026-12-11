@@ -78,6 +78,7 @@ class TestGeneracionParaleloConArrastres(unittest.TestCase):
         regular_choque.asignar_profesor(docente_regular)
 
         aula = Aula(20, "LAB-20", "Laboratorio", 40, "Teoría")
+        aula_choque = Aula(21, "LAB-21", "Laboratorio", 40, "Teoría")
         clase_arrastre = Horario(20, "Miércoles", "07:00", "09:00")
         clase_regular_libre = Horario(21, "Lunes", "09:00", "11:00")
         clase_regular_choque = Horario(22, "Miércoles", "07:00", "09:00")
@@ -92,8 +93,10 @@ class TestGeneracionParaleloConArrastres(unittest.TestCase):
         docente_choque = Profesor(22, "022", "Docente", "Choque")
         disponibilidad_completa(docente_choque)
         regular_choque.asignar_profesor(docente_choque)
+        # Usa otra aula: el test debe aislar el cruce del estudiante,
+        # no provocar una doble reserva física del mismo laboratorio.
         self.assertTrue(sistema.asignar_horario(
-            clase_regular_choque, regular_choque, docente_choque, aula
+            clase_regular_choque, regular_choque, docente_choque, aula_choque
         ))
 
         alumno = Estudiante(20, "0200", "Paul", "Zambrano", 2)
