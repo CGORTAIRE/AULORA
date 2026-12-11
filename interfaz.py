@@ -1578,9 +1578,7 @@ class AuloraApp(tk.Tk):
             [h for h in clases if h.materia is not None],
             key=lambda h: (DIAS.index(h.dia_semana), h.hora_inicio)
         )
-        dias = list(DIAS[:6])
-        if any(h.dia_semana == DIAS[6] for h in clases):
-            dias.append(DIAS[6])
+        dias = list(DIAS)
         franjas = sorted({(h.hora_inicio, h.hora_fin) for h in clases})
         ventana = tk.Toplevel(self)
         ventana.title(titulo_ventana)
