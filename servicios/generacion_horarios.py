@@ -138,12 +138,51 @@ class ServicioGeneracionHorarios:
 
 
     def generar_grupo(self, grupo, horarios, aulas):
-        """Genera un horario para un paralelo con materias independientes."""
-        return self.generar_nivel(
+        """Genera el horario común y sincroniza la matrícula individual compatible.
+
+        Una clase puede existir en el horario del paralelo sin que todos sus
+        integrantes puedan cursarla: prerrequisitos y arrastres se validan por
+        estudiante, nunca eliminando la clase común que necesitan los demás.
+        """
+        resultado = self.generar_nivel(
             grupo.carrera, grupo.nivel, grupo.estudiantes,
             grupo.materias, horarios, aulas,
             materias_grupo=grupo.materias
         )
+
+        # Segunda pasada: una vez que TODAS las franjas comunes están definidas,
+        # matricula cada materia ya programada a cada estudiante compatible.
+        # Esto evita que el orden de generación deje alumnos sin su carga regular.
+        pendientes_vistos = {
+            (getattr(materia, "codigo", None), motivo)
+            for materia, motivo in resultado["pendientes"]
+        }
+        for materia in grupo.materias:
+            if not materia.horarios:
+                continue
+            for estudiante in grupo.estudiantes:
+                if materia in estudiante.materias:
+                    continue
+                motivo = estudiante.motivo_rechazo(materia)
+                if motivo is None and any(
+                    not franja_valida(h, estudiante.jornada)
+                    for h in materia.horarios
+                ):
+                    motivo = (
+                        f"Las clases de {materia.nombre} no corresponden "
+                        f"a la jornada {estudiante.jornada}"
+                    )
+                if motivo is None and not estudiante.asignar_materia(materia):
+                    motivo = estudiante.motivo_rechazo(materia) or (
+                        "No se pudo completar la matrícula individual"
+                    )
+                if motivo:
+                    clave = (materia.codigo, f"{estudiante.nombre} {estudiante.apellido}: {motivo}")
+                    if clave not in pendientes_vistos:
+                        resultado["pendientes"].append((materia, clave[1]))
+                        pendientes_vistos.add(clave)
+
+        return resultado
 
     def __completar_horas(self, estudiante, materia, horarios, aulas, capacidad_requerida):
         """Programa las horas semanales configuradas y revierte intentos incompletos."""
