@@ -693,7 +693,14 @@ class AuloraApp(tk.Tk):
                     else:
                         nuevo = Estudiante(int(datos["id_estudiante"]), datos["cedula"], datos["nombre"], datos["apellido"], int(datos["nivel"]))
                     self._coleccion(nombre).append(nuevo)
+                    # Si existe una sola carrera, la vinculación es inequívoca:
+                    # incorporar la materia a su malla y a los paralelos existentes.
+                    if nombre == "Materias" and len(self.carreras) == 1:
+                        self.carreras[0].agregar_materia(nuevo)
+                        self._sincronizar_materia_en_grupos(nuevo)
                     clase, metodo = type(nuevo), "__init__"
+                if nombre == "Materias" and objeto is not None:
+                    self._sincronizar_materia_en_grupos(objeto)
                 self._registrar_cambio("Actualización" if objeto else "Registro",
                                        nombre[:-1], objeto or nuevo, clase, metodo,
                                        "Datos modificados desde la interfaz")
@@ -1494,6 +1501,50 @@ class AuloraApp(tk.Tk):
         nivel = int(combo.get().split("°")[0]) if combo.get() else 1
         return [materia for materia in self.materias if materia.nivel == nivel]
 
+    def _sincronizar_materia_en_grupos(self, materia_base):
+        """Propaga una materia de la malla a todos los paralelos de su semestre.
+
+        Los grupos conservan instancias independientes para no compartir
+        horarios entre paralelos, pero heredan código, horas, aula y docente.
+        """
+        for grupo in self.grupos:
+            if grupo.carrera is not self.carreras[0] or grupo.nivel != materia_base.nivel:
+                continue
+            existente = next(
+                (m for m in grupo.materias if m.codigo == materia_base.codigo),
+                None
+            )
+            if existente is None:
+                copia = Materia(
+                    max((m.id_materia for g in self.grupos for m in g.materias), default=0) + 1,
+                    materia_base.codigo, materia_base.nombre,
+                    materia_base.creditos, materia_base.nivel,
+                    materia_base.tipo_aula,
+                    horas_semanales=materia_base.horas_semanales
+                )
+                if materia_base.profesor is not None:
+                    copia.asignar_profesor(materia_base.profesor)
+                grupo.agregar_materia(copia)
+                continue
+
+            # No modificar una materia que ya tiene clases generadas.
+            if not existente.horarios:
+                existente.actualizar(
+                    nombre=materia_base.nombre,
+                    creditos=materia_base.creditos,
+                    nivel=materia_base.nivel,
+                    horas_semanales=materia_base.horas_semanales
+                )
+                existente.tipo_aula = materia_base.tipo_aula
+                if materia_base.profesor is not None:
+                    existente.asignar_profesor(materia_base.profesor)
+
+    def _sincronizar_malla_con_grupos(self, carrera):
+        """Asegura que cada grupo tenga todas las materias de su semestre."""
+        for materia in carrera.consultar_materias():
+            if materia.nivel >= 1:
+                self._sincronizar_materia_en_grupos(materia)
+
     def _filtrar_materias_carrera(self, _evento=None):
         self.lista_materias_carrera.delete(0, "end")
         for materia in self._materias_del_semestre(self.cmb_nivel_carrera):
@@ -1537,6 +1588,7 @@ class AuloraApp(tk.Tk):
 
         for materia in nuevas:
             carrera.agregar_materia(materia)
+            self._sincronizar_materia_en_grupos(materia)
 
         nombres = ", ".join(materia.nombre for materia in nuevas)
         self._registrar_cambio(
@@ -1938,6 +1990,7 @@ td.libre{{color:#98a2b3;text-align:center;vertical-align:middle}}
 
         for materia in materias:
             materia.asignar_profesor(profesor)
+            self._sincronizar_materia_en_grupos(materia)
 
         nombres = ", ".join(m.nombre for m in materias)
         self._registrar_cambio(
