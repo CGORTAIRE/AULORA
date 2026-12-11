@@ -46,13 +46,21 @@ Registran o liberan franjas asignadas al docente evitando entradas duplicadas.
 - __str__(): devuelve la representacion legible Profesor(Nombre Apellido). 
  
 ## 6. Checklist de Pruebas del Modulo 
-- Pendiente: CP-01 validar rechazo de especialidad vacia. 
-- Pendiente: CP-02 validar rechazo de dia fuera de DIAS. 
-- Pendiente: CP-03 validar formato de hora HH:MM invalido. 
-- Pendiente: CP-04 validar error cuando inicio es mayor o igual a fin. 
-- Pendiente: CP-05 validar deteccion de franjas cruzadas en el mismo dia. 
-- Pendiente: CP-06 validar union de bloques contiguos en habilitar_bloque. 
-- Pendiente: CP-07 validar retorno False sin disponibilidad declarada. 
-- Pendiente: CP-08 validar cobertura continua en consultar_disponibilidad. 
-- Pendiente: CP-09 validar rechazo ante huecos entre franjas. 
-- Pendiente: CP-10 validar liberacion de franja en quitar_horario. 
+- CP-01 [Verificado]: especialidad.setter con cadena vacia lanza ValueError. 
+- CP-02 [Verificado]: agregar_disponibilidad con dia fuera de DIAS lanza ValueError. 
+- CP-03 [Verificado]: agregar_disponibilidad con hora invalida (ej. 8:00 o 25:00) lanza ValueError. 
+- CP-04 [Verificado]: agregar_disponibilidad con inicio igual o posterior a fin lanza ValueError. 
+- CP-05 [Verificado]: agregar_disponibilidad detecta cruces en el mismo dia y lanza ValueError. 
+- CP-06 [Verificado]: habilitar_bloque unifica correctamente bloques contiguos o solapados. 
+- CP-07 [Verificado]: consultar_disponibilidad retorna False cuando el docente no tiene franjas. 
+- CP-08 [Verificado]: consultar_disponibilidad retorna True cuando existe cobertura completa sin choques. 
+- CP-09 [Verificado]: consultar_disponibilidad retorna False si existe un hueco entre franjas. 
+- CP-10 [Verificado]: quitar_horario libera la franja asignada sin afectar las demas. 
+ 
+## 7. Compatibilidad con Persistencia (Pickle) 
+La propiedad especialidad usa getattr(self, "_Profesor__especialidad", "General") para mantener compatibilidad con objetos Profesor serializados en archivos pickle antiguos, evitando errores AttributeError al cargar datos previos. 
+ 
+## 8. Integracion con el Resto del Sistema 
+- Los servicios de asignacion invocan consultar_disponibilidad antes de vincular un horario. 
+- La interfaz grafica consume las propiedades disponibilidad y horarios_asignados en modo de solo lectura gracias a las copias defensivas. 
+- Las pruebas unitarias e integracion cubren las restricciones temporales del docente sin alterar el estado interno de otras clases. 
