@@ -1507,8 +1507,12 @@ class AuloraApp(tk.Tk):
         Los grupos conservan instancias independientes para no compartir
         horarios entre paralelos, pero heredan código, horas, aula y docente.
         """
+        carreras_vinculadas = [
+            carrera for carrera in self.carreras
+            if materia_base in carrera.consultar_materias()
+        ]
         for grupo in self.grupos:
-            if grupo.carrera is not self.carreras[0] or grupo.nivel != materia_base.nivel:
+            if grupo.carrera not in carreras_vinculadas or grupo.nivel != materia_base.nivel:
                 continue
             existente = next(
                 (m for m in grupo.materias if m.codigo == materia_base.codigo),
