@@ -763,54 +763,6 @@ class AuloraApp(tk.Tk):
             command=self._vincular_materias_seleccionadas
         ).pack(anchor="w", pady=(7, 0))
 
-        inscripcion = seccion(
-            preparar, "B. Inscripción grupal",
-            "Selecciona la carrera en el apartado anterior. AULORA inscribirá en ella a todos los estudiantes que aún no tengan carrera asignada."
-        )
-        tk.Button(
-            inscripcion, text="INSCRIBIR TODOS LOS ESTUDIANTES SIN CARRERA",
-            command=self._inscribir_grupo_carrera,
-            bg="#1f5b91", fg="white", activebackground="#17466f",
-            activeforeground="white", relief="flat", padx=14, pady=9,
-            font=("Segoe UI", 9, "bold"), cursor="hand2"
-        ).pack(anchor="w", pady=(3, 0))
-        historial = seccion(
-            preparar, "C. Historial académico",
-            "Registra el resultado de una materia de un semestre anterior. Solo una materia marcada como Reprobada podrá matricularse como arrastre."
-        )
-        self.cmb_estudiante_historial = self._combo(historial, "Estudiante")
-        self.cmb_estudiante_historial.bind("<<ComboboxSelected>>", self._actualizar_opciones_historial)
-        ttk.Label(historial, text="Materia cursada anteriormente:").pack(anchor="w", pady=(7, 3))
-        self.cmb_materia_historial = ttk.Combobox(historial, state="readonly", width=70)
-        self.cmb_materia_historial.pack(anchor="w", fill="x")
-        ttk.Label(historial, text="Resultado:").pack(anchor="w", pady=(7, 3))
-        self.cmb_resultado_historial = ttk.Combobox(
-            historial, state="readonly", values=("Aprobada", "Reprobada"), width=18
-        )
-        self.cmb_resultado_historial.set("Reprobada")
-        self.cmb_resultado_historial.pack(anchor="w")
-        ttk.Label(historial, text="Calificación (opcional, escala 0 a 10):").pack(anchor="w", pady=(7, 3))
-        self.ent_calificacion_historial = ttk.Entry(historial, width=12)
-        self.ent_calificacion_historial.pack(anchor="w")
-        ttk.Button(
-            historial, text="REGISTRAR RESULTADO ACADÉMICO",
-            command=self._registrar_resultado_academico
-        ).pack(anchor="w", pady=(7, 0))
-
-        arrastre = seccion(
-            preparar, "D. Materias de arrastre",
-            "Solo aparecen materias de semestres anteriores registradas como Reprobadas y con horario generado, docente y cupo disponibles."
-        )
-        self.cmb_estudiante_arrastre = self._combo(arrastre, "Estudiante")
-        self.cmb_estudiante_arrastre.bind("<<ComboboxSelected>>", self._actualizar_opciones_arrastre)
-        ttk.Label(arrastre, text="Materia pendiente de un semestre anterior:").pack(anchor="w", pady=(7, 3))
-        self.cmb_materia_arrastre = ttk.Combobox(arrastre, state="readonly", width=70)
-        self.cmb_materia_arrastre.pack(anchor="w", fill="x")
-        ttk.Button(
-            arrastre, text="MATRICULAR MATERIA DE ARRASTRE",
-            command=self._matricular_arrastre
-        ).pack(anchor="w", pady=(7, 0))
-
         docentes = seccion(
             preparar, "C. Docentes",
             "Selecciona un profesor una sola vez y marca todas las materias que impartirá."
