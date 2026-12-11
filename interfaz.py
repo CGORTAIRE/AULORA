@@ -1078,13 +1078,16 @@ class AuloraApp(tk.Tk):
     @staticmethod
     def _resumen_arrastres(e):
         niveles = sorted({m.nivel for m in e.materias_arrastre})
-        return " · Arrastra: " + ", ".join(f"{n}° semestre" for n in niveles) if niveles else ""
+        if not niveles:
+            return " · SIN ARRASTRE"
+        return " · ARRASTRA: " + ", ".join(f"{n}° semestre" for n in niveles)
 
     @classmethod
     def _etiqueta_estudiante_consulta(cls, e):
         contexto = f"{e.nivel}° {e.paralelo}" if e.nivel is not None else "Sin semestre"
-        cantidad = f" · {len(e.materias_arrastre)} REPETIDA(S)" if e.materias_arrastre else ""
-        return f"{e.cedula} - {e.nombre} {e.apellido} · {contexto}{cantidad}{cls._resumen_arrastres(e)}"
+        materias = len(e.materias_arrastre)
+        marca = f" · {materias} MATERIA(S) PENDIENTE(S)" if materias else ""
+        return f"{e.cedula} - {e.nombre} {e.apellido} · {contexto}{marca}{cls._resumen_arrastres(e)}"
 
     @classmethod
     def _etiqueta_estudiante(cls, e):
@@ -1372,15 +1375,17 @@ class AuloraApp(tk.Tk):
             return "Faltan los paralelos demo 1° A o 2° A."
 
         # Reutiliza los dos primeros estudiantes demo si ya existían de una carga anterior.
+        # Usar registros ficticios identificables y estables; nunca convertir
+        # estudiantes reales del usuario en casos de demostración.
         demo_ids = ("0990000001", "0990000002")
-        demos_existentes = [e for cedula in demo_ids
-                            for e in self.estudiantes if e.cedula == cedula]
-        candidatos = list(estudiantes_nuevos) + [
-            e for e in demos_existentes if e not in estudiantes_nuevos
-        ]
-        if len(candidatos) < 2:
-            return "No hay dos estudiantes demo disponibles para mostrar el arrastre."
-        regular, repetidor = candidatos[:2]
+        nombres_demo = (("Sofía", "Vera"), ("Juan", "Flores"))
+        for indice, cedula in enumerate(demo_ids):
+            if not any(e.cedula == cedula for e in self.estudiantes):
+                siguiente = max((e.id_estudiante for e in self.estudiantes), default=0) + 1
+                nombre, apellido = nombres_demo[indice]
+                self.estudiantes.append(Estudiante(siguiente, cedula, nombre, apellido))
+        regular = next(e for e in self.estudiantes if e.cedula == demo_ids[0])
+        repetidor = next(e for e in self.estudiantes if e.cedula == demo_ids[1])
 
         try:
             if regular.nivel is None:
