@@ -1014,23 +1014,53 @@ class AuloraApp(tk.Tk):
         ttk.Button(manual, text="Asignar tutoría", command=self._asignar_tutoria, style="Primary.TButton").pack(anchor="w", pady=8)
 
 
-        # ETAPA 3: consulta sin operaciones de escritura.
+        # ETAPA 3: tres consultas independientes, sin mezclar agendas.
         tk.Label(consultar, text="Consultar horario semanal", font=("Segoe UI", 14, "bold")).pack(anchor="w", pady=(4, 5))
-        consulta = seccion(consultar, "A. Horario del estudiante", "Selecciona un estudiante para consultar sus clases asignadas.")
+
+        consulta_grupo = seccion(
+            consultar, "A. Horario por semestre y paralelo",
+            "Muestra el horario común del grupo completo. Elige carrera, semestre y paralelo."
+        )
+        self.cmb_nivel_consulta = self._combo(consulta_grupo, "Semestre")
+        self.cmb_nivel_consulta.configure(values=[f"{n}° semestre" for n in range(1, 9)])
+        self.cmb_nivel_consulta.set("1° semestre")
+        self.cmb_nivel_consulta.bind("<<ComboboxSelected>>", self._actualizar_grupos_consulta)
+        self.cmb_grupo_consulta = self._combo(consulta_grupo, "Paralelo")
+        self.cmb_grupo_consulta.bind("<<ComboboxSelected>>", self._actualizar_consulta)
+        ttk.Button(
+            consulta_grupo, text="Ver horario del paralelo",
+            command=self._ver_horario_grupo_desde_consulta, style="Primary.TButton"
+        ).pack(anchor="w", pady=6)
+
+        consulta = seccion(
+            consultar, "B. Horario individual del estudiante",
+            "Muestra únicamente las materias matriculadas por el estudiante, incluidas las repetidas o de arrastre."
+        )
         self.cmb_estudiante_consulta = self._combo(consulta, "Estudiante")
         self.cmb_estudiante_consulta.bind("<<ComboboxSelected>>", self._actualizar_consulta)
-        ttk.Button(consulta, text="Ver horario semanal completo", command=self._ver_horario_desde_consulta).pack(anchor="w", pady=6)
-        consulta_docente = seccion(consultar, "B. Horario del docente", "Selecciona un docente para consultar sus horas de clase.")
+        ttk.Button(
+            consulta, text="Ver horario individual completo",
+            command=self._ver_horario_desde_consulta
+        ).pack(anchor="w", pady=6)
+
+        consulta_docente = seccion(
+            consultar, "C. Horario del docente",
+            "Consulta las clases asignadas al docente, identificando el semestre y paralelo."
+        )
         self.cmb_profesor_consulta = self._combo(consulta_docente, "Docente")
         self.cmb_profesor_consulta.bind("<<ComboboxSelected>>", self._actualizar_consulta)
-        # La rueda sobre un selector cerrado debe desplazar la página, no cambiar
-        # la persona elegida. La lista desplegada conserva su desplazamiento nativo.
-        for combo in (self.cmb_estudiante_consulta, self.cmb_profesor_consulta):
+        ttk.Button(
+            consulta_docente, text="Ver horario del docente",
+            command=self._ver_horario_profesor_desde_consulta
+        ).pack(anchor="w", pady=6)
+
+        for combo in (self.cmb_estudiante_consulta, self.cmb_profesor_consulta,
+                      self.cmb_grupo_consulta):
             for evento_rueda in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
                 combo.bind(evento_rueda, lambda e, c=consultar.master: self._desplazar_consulta(e, c))
-        ttk.Button(consulta_docente, text="Ver horario del docente", command=self._ver_horario_profesor_desde_consulta).pack(anchor="w", pady=6)
-        vista = seccion(consultar, "Vista previa semanal", "Clases y tutorías en una sola cuadrícula.")
-        self.resumen_consulta = ttk.Label(vista, text="Selecciona una persona para consultar su horario.")
+
+        vista = seccion(consultar, "Vista previa semanal", "La vista cambia según el tipo de consulta seleccionado.")
+        self.resumen_consulta = ttk.Label(vista, text="Selecciona un paralelo, estudiante o docente.")
         self.resumen_consulta.pack(anchor="w", pady=(0, 6))
         self.preview_consulta = tk.Frame(vista, bg="#151F32")
         self.preview_consulta.pack(fill="x", expand=True)
@@ -1175,23 +1205,72 @@ class AuloraApp(tk.Tk):
             canvas.yview_scroll(pasos, "units")
         return "break"
 
+    def _actualizar_grupos_consulta(self, _evento=None):
+        nivel = int(self.cmb_nivel_consulta.get().split("°")[0]) if self.cmb_nivel_consulta.get() else 1
+        carrera = self._carrera_actual()
+        grupos = sorted(
+            (g for g in self.grupos if g.carrera is carrera and g.nivel == nivel),
+            key=lambda g: g.paralelo
+        )
+        opciones = [g.nombre for g in grupos]
+        self.cmb_grupo_consulta["values"] = opciones
+        if self.cmb_grupo_consulta.get() not in opciones:
+            self.cmb_grupo_consulta.set(opciones[0] if opciones else "")
+        self._actualizar_consulta()
+
+    def _grupo_seleccionado_consulta(self):
+        return next((g for g in self.grupos if g.nombre == self.cmb_grupo_consulta.get()
+                     and g.nivel == int(self.cmb_nivel_consulta.get().split("°")[0])), None)
+
     def _actualizar_consulta(self, evento=None):
-        if evento is not None and evento.widget is self.cmb_profesor_consulta and self.cmb_profesor_consulta.get():
-            self.cmb_estudiante_consulta.set("")
-        elif evento is not None and evento.widget is self.cmb_estudiante_consulta and self.cmb_estudiante_consulta.get():
-            self.cmb_profesor_consulta.set("")
-        estudiante = self._objeto_combo(self.cmb_estudiante_consulta, self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
-        profesor = self._objeto_combo(self.cmb_profesor_consulta, self.profesores, lambda o: f"{o.nombre} {o.apellido}")
-        clases = estudiante.consultar_horario() if estudiante else profesor.horarios_asignados if profesor else []
-        persona = estudiante or profesor
-        self.resumen_consulta.config(text=f"{persona.nombre} {persona.apellido}: {len(clases)} asignaciones · {sum(h.duracion_horas for h in clases):g} horas" if persona else "Selecciona una persona para consultar su horario.")
+        estudiante = self._objeto_combo(
+            self.cmb_estudiante_consulta, self.estudiantes,
+            lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
+        )
+        profesor = self._objeto_combo(
+            self.cmb_profesor_consulta, self.profesores,
+            lambda o: f"{o.nombre} {o.apellido}"
+        )
+        grupo = self._grupo_seleccionado_consulta()
+        if evento is not None:
+            if evento.widget is self.cmb_estudiante_consulta and estudiante:
+                self.cmb_profesor_consulta.set("")
+            elif evento.widget is self.cmb_profesor_consulta and profesor:
+                self.cmb_estudiante_consulta.set("")
+        if estudiante:
+            clases = estudiante.consultar_horario()
+            repitidas = len(estudiante.materias_arrastre)
+            encabezado = (
+                f"{estudiante.nombre} {estudiante.apellido}: {len(clases)} clases · "
+                f"{sum(h.duracion_horas for h in clases):g} horas · "
+                f"{repitidas} materia(s) repetida(s)"
+            )
+            detalle = lambda h: (
+                f"{h.profesor.nombre} {h.profesor.apellido} · "
+                + ("REPETIDA / ARRASTRE" if h.materia in estudiante.materias_arrastre else "Regular")
+            )
+            jornada = estudiante.jornada
+        elif profesor:
+            clases = profesor.horarios_asignados
+            encabezado = f"{profesor.nombre} {profesor.apellido}: {len(clases)} clases · {sum(h.duracion_horas for h in clases):g} horas"
+            detalle = self._detalle_clase_docente
+            jornada = None
+        elif grupo:
+            clases = [h for h in grupo.horarios if h.estado == "Asignado" and h.materia]
+            encabezado = f"{grupo.nombre}: {len(clases)} clases comunes · {len(grupo.estudiantes)} estudiantes · {grupo.jornada}"
+            detalle = lambda h: f"{h.profesor.nombre} {h.profesor.apellido} · Aula {h.aula.codigo if h.aula else 'Sin aula'}"
+            jornada = grupo.jornada
+        else:
+            clases, encabezado, detalle, jornada = [], "Selecciona un paralelo, estudiante o docente.", self._detalle_clase_docente, None
+        self.resumen_consulta.config(text=encabezado)
         for hijo in self.preview_consulta.winfo_children():
             hijo.destroy()
-        if persona:
-            self._dibujar_calendario(self.preview_consulta, clases=clases,
-                detalle_clase=(lambda h: f"{h.profesor.nombre} {h.profesor.apellido}") if estudiante else self._detalle_clase_docente,
-                mensaje_vacio="Todavía no hay horarios asignados.", jornada=estudiante.jornada if estudiante else None,
-                compacto=True)
+        if estudiante or profesor or grupo:
+            self._dibujar_calendario(
+                self.preview_consulta, clases=clases, detalle_clase=detalle,
+                mensaje_vacio="Todavía no hay horarios asignados.",
+                jornada=jornada, compacto=True
+            )
 
     def _ver_horario_profesor_desde_consulta(self):
         profesor = self._objeto_combo(
@@ -1218,8 +1297,23 @@ class AuloraApp(tk.Tk):
             return f"{grupo.nivel}° · Paralelo {grupo.paralelo} · {grupo.jornada}"
         return f"{horario.materia.nivel}° semestre"
 
+    def _ver_horario_grupo_desde_consulta(self):
+        grupo = self._grupo_seleccionado_consulta()
+        if grupo is None:
+            messagebox.showwarning("Falta paralelo", "Selecciona semestre y paralelo.")
+            return
+        clases = [h for h in grupo.horarios if h.estado == "Asignado" and h.materia]
+        self._mostrar_horario_semanal(
+            persona=type("GrupoVista", (), {"nombre": grupo.nombre, "apellido": ""})(),
+            clases=clases,
+            descripcion=f"Carrera: {grupo.carrera.nombre} · Semestre: {grupo.nivel}° · Paralelo: {grupo.paralelo} · Jornada: {grupo.jornada} · Estudiantes: {len(grupo.estudiantes)}",
+            titulo="HORARIO COMÚN DEL PARALELO",
+            detalle_clase=lambda h: f"{h.materia.nombre} · {h.profesor.nombre} {h.profesor.apellido} · Aula {h.aula.codigo if h.aula else 'Sin aula'}",
+            mensaje_vacio="Este paralelo todavía no tiene clases generadas.",
+            jornada=grupo.jornada
+        )
+
     def _ver_horario_desde_consulta(self):
-        """Sincroniza la selección de consulta con el método existente."""
         estudiante = self._objeto_combo(
             self.cmb_estudiante_consulta, self.estudiantes,
             lambda o: f"{o.cedula} - {o.nombre} {o.apellido}"
@@ -1227,7 +1321,21 @@ class AuloraApp(tk.Tk):
         if estudiante is None:
             messagebox.showwarning("Falta estudiante", "Selecciona al estudiante que deseas consultar.")
             return
-        self._ver_horario()
+        self._mostrar_horario_semanal(
+            persona=estudiante, clases=estudiante.consultar_horario(),
+            descripcion=(
+                f"Estudiante: {estudiante.nombre} {estudiante.apellido} · "
+                f"Semestre: {estudiante.nivel}° · Paralelo: {estudiante.paralelo} · "
+                f"Materias repetidas: {len(estudiante.materias_arrastre)}"
+            ),
+            titulo="HORARIO INDIVIDUAL DEL ESTUDIANTE",
+            detalle_clase=lambda h: (
+                f"{h.materia.nombre} · {h.profesor.nombre} {h.profesor.apellido} · "
+                + ("REPETIDA / ARRASTRE" if h.materia in estudiante.materias_arrastre else "Regular")
+            ),
+            mensaje_vacio="Este estudiante todavía no tiene clases asignadas.",
+            jornada=estudiante.jornada
+        )
 
     def _cargar_datos_demo(self):
         """Carga recursos de prueba y personas sin asignaciones académicas."""
@@ -1291,6 +1399,8 @@ class AuloraApp(tk.Tk):
             self._actualizar_paralelos_docentes()
         llenar("cmb_estudiante_consulta", self.estudiantes, lambda o: f"{o.cedula} - {o.nombre} {o.apellido}")
         llenar("cmb_profesor_consulta", self.profesores, lambda o: f"{o.nombre} {o.apellido}")
+        if hasattr(self, "cmb_nivel_consulta"):
+            self._actualizar_grupos_consulta()
         self._cambiar_grupo_bloques()
         self._actualizar_resumen_generacion()
         llenar("cmb_estudiante_t", self.estudiantes, self._etiqueta_estudiante)
