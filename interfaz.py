@@ -1377,7 +1377,7 @@ class AuloraApp(tk.Tk):
         # Reutiliza los dos primeros estudiantes demo si ya existían de una carga anterior.
         # Usar registros ficticios identificables y estables; nunca convertir
         # estudiantes reales del usuario en casos de demostración.
-        demo_ids = ("0990000001", "0990000002")
+        demo_ids = ("0999999997", "0999999998")
         nombres_demo = (("Sofía", "Vera"), ("Juan", "Flores"))
         for indice, cedula in enumerate(demo_ids):
             if not any(e.cedula == cedula for e in self.estudiantes):
@@ -1436,8 +1436,10 @@ class AuloraApp(tk.Tk):
 
             self._sincronizar_horarios()
             self._guardar()
+            if materia not in repetidor.materias_arrastre:
+                return "No se pudo confirmar la matrícula de arrastre de Juan Flores."
             return (
-                f"Ejemplo listo: {regular.nombre} {regular.apellido} cursa 1° A; "
+                f"Ejemplo listo: {regular.nombre} {regular.apellido} cursa 1° A sin arrastre; "
                 f"{repetidor.nombre} {repetidor.apellido} cursa 2° A y arrastra "
                 f"{materia.nombre} de 1° semestre."
             )
@@ -1459,10 +1461,9 @@ class AuloraApp(tk.Tk):
             self.carreras, self.materias, self.aulas, self.horarios, self.grupos)
         profesores, estudiantes = self.sistema.generar_personas_demo(self.profesores, self.estudiantes)
         if not profesores and not estudiantes and not any(recursos.values()):
-            # Aunque el catálogo ya exista, se vuelve a comprobar/preparar el caso de arrastre.
-            if not any(e.cedula in ("0990000001", "0990000002") for e in self.estudiantes):
-                messagebox.showinfo("Entorno de demostración", "Los datos demo ya están cargados.")
-                return
+            # Los recursos pueden existir ya; siempre asegurar los dos casos demo
+            # dedicados, sin reutilizar cédulas de estudiantes reales/antiguos.
+            pass
         self.profesores.extend(profesores)
         self.estudiantes.extend(estudiantes)
         detalle = f"{len(profesores)} docentes y {len(estudiantes)} estudiantes nuevos; " + ", ".join(
