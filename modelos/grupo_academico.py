@@ -71,6 +71,10 @@ class GrupoAcademico:
         estudiante.paralelo = self.paralelo
         estudiante.jornada = self.jornada
 
+    def retirar_estudiante(self, estudiante):
+        if estudiante in self.__estudiantes:
+            self.__estudiantes.remove(estudiante)
+
     def agregar_materia(self, materia):
         if materia.nivel != self.nivel:
             raise ValueError("La materia no pertenece a este semestre")
@@ -80,6 +84,13 @@ class GrupoAcademico:
         if any(m.codigo == materia.codigo for m in self.__materias):
             raise ValueError("La materia ya está registrada en este paralelo")
         self.__materias.append(materia)
+
+    def quitar_materia(self, materia):
+        """Retira una copia del paralelo solo cuando no tiene asignaciones."""
+        if materia.horarios or materia.estudiantes:
+            raise ValueError("La materia del paralelo está en uso.")
+        if materia in self.__materias:
+            self.__materias.remove(materia)
 
     def __str__(self):
         return self.nombre

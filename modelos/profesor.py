@@ -54,6 +54,20 @@ class Profesor(Persona):
                 raise ValueError("La franja se cruza con otra disponibilidad registrada.")
         self.__disponibilidad.append((dia, inicio, fin))
 
+    def habilitar_bloque(self, dia, inicio, fin):
+        """Declara disponibilidad elegida y une intervalos contiguos o solapados."""
+        from .horario import Horario
+        Horario(0, dia, inicio, fin)
+        otras = [(d, i, f) for d, i, f in self.__disponibilidad if d != dia]
+        intervalos = sorted([(i, f) for d, i, f in self.__disponibilidad if d == dia] + [(inicio, fin)])
+        unidos = []
+        for i, f in intervalos:
+            if unidos and i <= unidos[-1][1]:
+                unidos[-1][1] = max(f, unidos[-1][1])
+            else:
+                unidos.append([i, f])
+        self.__disponibilidad = otras + [(dia, i, f) for i, f in unidos]
+
     def registrar(self):
         """Implementación concreta del método abstracto Persona.registrar."""
         print(f"Profesor registrado: {self.nombre} {self.apellido}")
@@ -74,11 +88,16 @@ class Profesor(Persona):
         """
         if not self.__disponibilidad:
             return False
-        if not any(
-            dia == horario.dia_semana
-            and inicio <= horario.hora_inicio and horario.hora_fin <= fin
-            for dia, inicio, fin in self.__disponibilidad
-        ):
+        # Dos franjas contiguas registradas antes de la actualización también
+        # pueden cubrir un bloque de dos horas; nunca se atraviesa un hueco.
+        cobertura = horario.hora_inicio
+        for inicio, fin in sorted((i, f) for d, i, f in self.__disponibilidad
+                                  if d == horario.dia_semana):
+            if inicio <= cobertura < fin:
+                cobertura = fin
+            if cobertura >= horario.hora_fin:
+                break
+        if cobertura < horario.hora_fin:
             return False
         return all(
             asignado is horario or not asignado.se_solapa_con(horario)
